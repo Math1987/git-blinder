@@ -12,6 +12,7 @@ Gherkin scenarios that describe what an agent **perceives and can do** through g
 | `04_history.feature` | Commit / PR filtering, opaque markers |
 | `05_writes.feature` | Write enforcement, all-or-nothing |
 | `06_concurrency.feature` | Parallel agents, zero cross-leak |
+| `07_cli_serve.feature` | CLI: serve with token, root endpoint, list tools |
 
 ## Fixture
 
