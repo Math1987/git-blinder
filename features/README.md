@@ -1,0 +1,26 @@
+# Behavioral tests
+
+Gherkin scenarios that describe what an agent **perceives and can do** through git-blinder-mcp — never the implementation details.
+
+## Reading the features
+
+| File | Contract area |
+|---|---|
+| `01_tools.feature` | Tool visibility per perimeter |
+| `02_paths.feature` | Path-scoped read / write |
+| `03_branches.feature` | Branch visibility (approach C) |
+| `04_history.feature` | Commit / PR filtering, opaque markers |
+| `05_writes.feature` | Write enforcement, all-or-nothing |
+| `06_concurrency.feature` | Parallel agents, zero cross-leak |
+
+## Fixture
+
+All scenarios share a single fake repository (`acme/platform`) with two perimeters (`infra`, `landing`). The full description lives in [`support/world.md`](./support/world.md).
+
+## Running
+
+Runner and step definitions are not yet wired. The `.feature` files are the contract; wiring comes when the stack is chosen.
+
+Tags:
+- `@core` — blocks release
+- `@concurrency` — may run slower; tests parallel sessions

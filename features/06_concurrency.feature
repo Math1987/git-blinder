@@ -1,0 +1,29 @@
+@concurrency
+Feature: Concurrent agents on the same process
+  Multiple agents connected to different perimeters work in parallel
+  through the same git-blinder-mcp process without any cross-leak.
+
+  Background:
+    Given the repository "acme/platform" with the standard fixture
+    And perimeter "infra" reads "infra/**" and writes "infra/aws/**"
+    And perimeter "landing" reads "apps/landing/**" and writes "apps/landing/**"
+
+  Scenario: Both agents connected at the same time
+    Given agent A is connected to perimeter "infra"
+    And agent B is connected to perimeter "landing"
+    Then both connections are active simultaneously
+
+  Scenario: Parallel reads return each agent's own content
+    Given agent A is connected to perimeter "infra"
+    And agent B is connected to perimeter "landing"
+    When agent A reads "infra/aws/a.tf" on branch "main"
+    And agent B reads "apps/landing/page.tsx" on branch "main" at the same time
+    Then agent A receives the content of "infra/aws/a.tf"
+    And agent B receives the content of "apps/landing/page.tsx"
+
+  Scenario: No cross-leak between perimeters
+    Given agent A is connected to perimeter "infra"
+    And agent B is connected to perimeter "landing"
+    When agent A writes to "infra/aws/a.tf" on branch "infra-only"
+    Then agent B cannot see "infra/aws/a.tf" on any branch
+    And agent A cannot see "apps/landing/page.tsx" on any branch
