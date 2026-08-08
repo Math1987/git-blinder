@@ -10,17 +10,21 @@
     "dev": "tsx src/cli/index.ts",
     "test": "vitest run",
     "test:e2e": "vitest run test/e2e",
-    "test:core": "vitest run test/core"
+    "test:core": "vitest run test/core",
+    "test:features": "NODE_OPTIONS='--import tsx' cucumber-js --import 'features/step_definitions/common.ts' --import 'features/step_definitions/cli.ts'",
+    "test:features:wip": "NODE_OPTIONS='--import tsx' cucumber-js --import 'features/step_definitions/common.ts' --import 'features/step_definitions/cli.ts' --tags @wip"
   },
   "dependencies": {
-    "@modelcontextprotocol/server": "^2.0.0",
     "@modelcontextprotocol/node": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.0.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
+    "@cucumber/cucumber": "^11.3.0",
+    "@types/node": "^22.0.0",
+    "ts-node": "^10.9.2",
     "tsx": "^4.23.11",
-    "vitest": "^3.2.0",
-    "@types/node": "^22.0.0"
+    "typescript": "^7.0.2",
+    "vitest": "^3.2.0"
   }
 }

@@ -8,11 +8,13 @@ Feature: Concurrent agents on the same process
     And perimeter "infra" reads "infra/**" and writes "infra/aws/**"
     And perimeter "landing" reads "apps/landing/**" and writes "apps/landing/**"
 
+  @wip
   Scenario: Both agents connected at the same time
     Given agent A is connected to perimeter "infra"
     And agent B is connected to perimeter "landing"
     Then both connections are active simultaneously
 
+  @wip
   Scenario: Parallel reads return each agent's own content
     Given agent A is connected to perimeter "infra"
     And agent B is connected to perimeter "landing"
@@ -21,6 +23,7 @@ Feature: Concurrent agents on the same process
     Then agent A receives the content of "infra/aws/a.tf"
     And agent B receives the content of "apps/landing/page.tsx"
 
+  @wip
   Scenario: No cross-leak between perimeters
     Given agent A is connected to perimeter "infra"
     And agent B is connected to perimeter "landing"
