@@ -3,6 +3,9 @@
   "version": "0.0.1",
   "description": "Blinders for GitHub agents — one MCP, many perimeters.",
   "type": "module",
+  "bin": {
+    "git-blinder": "./bin/git-blinder"
+  },
   "scripts": {
     "dev": "tsx src/cli/index.ts",
     "test": "vitest run",

@@ -96,3 +96,24 @@ describe('git-blinder serve', () => {
     expect(toolNames).toHaveLength(5);
   });
 });
+
+describe('git-blinder tools', () => {
+  it('lists all available tools', async () => {
+    const proc = spawn(
+      'npx', ['tsx', 'src/cli/index.ts', 'tools'],
+      { cwd: process.cwd(), stdio: 'pipe' },
+    );
+
+    let stdout = '';
+    proc.stdout?.on('data', (chunk: Buffer) => { stdout += chunk.toString(); });
+
+    const [code] = await once(proc, 'exit');
+    expect(code).toBe(0);
+    expect(stdout).toContain('get_file');
+    expect(stdout).toContain('put_file');
+    expect(stdout).toContain('list_branches');
+    expect(stdout).toContain('list_commits');
+    expect(stdout).toContain('compare');
+    expect(stdout).toContain('5 tools total');
+  });
+});
