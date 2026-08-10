@@ -11,43 +11,43 @@ const fileChange = z.object({
 
 export const toolSchemas = {
   get_tree: z.object({
-    owner: z.string().describe('Repository owner (user or org)'),
-    repo: z.string().describe('Repository name'),
+    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     ref: z.string().optional().describe('Branch, tag, or commit SHA (defaults to default branch)'),
   }),
 
   get_file: z.object({
-    owner: z.string().describe('Repository owner (user or org)'),
-    repo: z.string().describe('Repository name'),
+    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     path: z.string().describe('File path within the repository'),
     ref: z.string().optional().describe('Branch, tag, or commit SHA (defaults to default branch)'),
   }),
 
   get_files: z.object({
-    owner: z.string().describe('Repository owner (user or org)'),
-    repo: z.string().describe('Repository name'),
+    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     ref: z.string().optional().describe('Branch, tag, or commit SHA (defaults to default branch)'),
     paths: z.array(z.string()).optional().describe('File paths to retrieve. If omitted, all files are returned.'),
   }),
 
   push_files: z.object({
-    owner: z.string().describe('Repository owner (user or org)'),
-    repo: z.string().describe('Repository name'),
+    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     branch: z.string().describe('Target branch name'),
     message: z.string().describe('Commit message'),
     files: z.array(fileChange).min(1).describe('Files to create or update'),
   }),
 
   list_branches: z.object({
-    owner: z.string().describe('Repository owner (user or org)'),
-    repo: z.string().describe('Repository name'),
+    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     per_page: z.number().optional().default(30).describe('Results per page (max 100)'),
     page: z.number().optional().default(1).describe('Page number'),
   }),
 
   list_commits: z.object({
-    owner: z.string().describe('Repository owner (user or org)'),
-    repo: z.string().describe('Repository name'),
+    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     sha: z.string().optional().describe('Branch name or commit SHA to list commits from'),
     path: z.string().optional().describe('Only commits touching this file path'),
     per_page: z.number().optional().default(30).describe('Results per page (max 100)'),
@@ -55,8 +55,8 @@ export const toolSchemas = {
   }),
 
   compare: z.object({
-    owner: z.string().describe('Repository owner (user or org)'),
-    repo: z.string().describe('Repository name'),
+    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     base: z.string().describe('Base branch or commit SHA'),
     head: z.string().describe('Head branch or commit SHA'),
   }),

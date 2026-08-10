@@ -113,7 +113,9 @@ export async function createAppServer(
   }
 
   async function handleApi(req: IncomingMessage, res: ServerResponse, url: string): Promise<boolean> {
-    if (url === '/api/perimeters' || url === '/api/perimeters/') {
+    const pathname = url.split('?')[0];
+
+    if (pathname === '/api/perimeters' || pathname === '/api/perimeters/') {
       if (req.method === 'GET') {
         jsonResponse(res, 200, { perimeters: registry.list().map(perimeterPayload) });
         return true;
@@ -145,7 +147,7 @@ export async function createAppServer(
       }
     }
 
-    const showMatch = url.match(/^\/api\/perimeters\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])\/?$/);
+    const showMatch = pathname.match(/^\/api\/perimeters\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])\/?$/);
     if (showMatch) {
       const id = showMatch[1];
 
@@ -176,6 +178,58 @@ export async function createAppServer(
         }
         return true;
       }
+    }
+
+    const branchesMatch = pathname.match(/^\/api\/repos\/([^/]+)\/([^/]+)\/branches\/?$/);
+    if (branchesMatch && req.method === 'GET') {
+      const owner = decodeURIComponent(branchesMatch[1]);
+      const repo = decodeURIComponent(branchesMatch[2]);
+      try {
+        const repoRes = await upstream.octokit.rest.repos.get({ owner, repo });
+        const branchesRes = await upstream.octokit.rest.repos.listBranches({
+          owner,
+          repo,
+          per_page: 100,
+        });
+        jsonResponse(res, 200, {
+          repo: `${owner}/${repo}`,
+          default_branch: repoRes.data.default_branch,
+          branches: branchesRes.data.map((b) => ({
+            name: b.name,
+            sha: b.commit.sha,
+            protected: b.protected,
+          })),
+        });
+      } catch (err: any) {
+        if (err.status === 404) {
+          jsonResponse(res, 404, { error: `Repository "${owner}/${repo}" not found` });
+        } else {
+          jsonResponse(res, 500, { error: err.message ?? 'Failed to list branches' });
+        }
+      }
+      return true;
+    }
+
+    if ((pathname === '/api/repos' || pathname === '/api/repos/') && req.method === 'GET') {
+      try {
+        const reposRes = await upstream.octokit.rest.repos.listForAuthenticatedUser({
+          per_page: 100,
+          sort: 'full_name',
+          affiliation: 'owner,collaborator,organization_member',
+        });
+        jsonResponse(res, 200, {
+          repos: reposRes.data.map((r) => ({
+            full_name: r.full_name,
+            name: r.name,
+            private: r.private,
+            default_branch: r.default_branch,
+            owner: r.owner.login,
+          })),
+        });
+      } catch (err: any) {
+        jsonResponse(res, 500, { error: err.message ?? 'Failed to list repositories' });
+      }
+      return true;
     }
 
     return false;

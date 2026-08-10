@@ -1,31 +1,140 @@
 import { createServer, type Server, type IncomingMessage, type ServerResponse } from 'node:http';
+import {
+  BRANCHES,
+  BRANCH_DIFFS,
+  FIXTURE_DEFAULT_BRANCH,
+  FIXTURE_OWNER,
+  FIXTURE_REPO,
+  FIXTURE_REPOS,
+  resolveFile,
+} from './fixture.js';
 
 let mockServer: Server | null = null;
 let mockPort = 0;
+let fixtureEnabled = false;
 
 export function getMockGitHubUrl(): string {
   return `http://127.0.0.1:${mockPort}`;
+}
+
+export function enableStandardFixture(): void {
+  fixtureEnabled = true;
+}
+
+export function disableStandardFixture(): void {
+  fixtureEnabled = false;
+}
+
+function send(res: ServerResponse, status: number, body: unknown, extraHeaders: Record<string, string> = {}): void {
+  res.writeHead(status, { 'Content-Type': 'application/json', ...extraHeaders });
+  res.end(JSON.stringify(body));
+}
+
+function parseUrl(raw: string): { pathname: string; searchParams: URLSearchParams } {
+  const u = new URL(raw, 'http://127.0.0.1');
+  return { pathname: u.pathname, searchParams: u.searchParams };
+}
+
+function handleFixture(pathname: string, searchParams: URLSearchParams, res: ServerResponse): boolean {
+  const repoBase = `/repos/${FIXTURE_OWNER}/${FIXTURE_REPO}`;
+
+  if (pathname === repoBase) {
+    send(res, 200, {
+      name: FIXTURE_REPO,
+      full_name: `${FIXTURE_OWNER}/${FIXTURE_REPO}`,
+      default_branch: FIXTURE_DEFAULT_BRANCH,
+      owner: { login: FIXTURE_OWNER },
+    });
+    return true;
+  }
+
+  if (pathname === `${repoBase}/branches`) {
+    send(res, 200, BRANCHES.map((b) => ({
+      name: b.name,
+      commit: { sha: b.sha },
+      protected: false,
+    })));
+    return true;
+  }
+
+  const compareMatch = pathname.match(
+    new RegExp(`^${repoBase}/compare/([^/]+)\\.\\.\\.([^/]+)$`),
+  );
+  if (compareMatch) {
+    const head = decodeURIComponent(compareMatch[2]);
+    const files = (BRANCH_DIFFS[head] ?? []).map((filename) => ({
+      filename,
+      status: 'modified',
+      additions: 1,
+      deletions: 0,
+      changes: 1,
+    }));
+    send(res, 200, {
+      status: 'ahead',
+      ahead_by: files.length,
+      behind_by: 0,
+      total_commits: 1,
+      files,
+    });
+    return true;
+  }
+
+  const contentsMatch = pathname.match(new RegExp(`^${repoBase}/contents/(.+)$`));
+  if (contentsMatch) {
+    const path = decodeURIComponent(contentsMatch[1]);
+    const ref = searchParams.get('ref') ?? FIXTURE_DEFAULT_BRANCH;
+    const file = resolveFile(path, ref);
+    if (!file) {
+      send(res, 404, { message: 'Not Found' });
+      return true;
+    }
+    const content = Buffer.from(file.content, 'utf-8').toString('base64');
+    send(res, 200, {
+      type: 'file',
+      path: file.path,
+      name: file.path.split('/').pop(),
+      sha: `sha-${file.path}`,
+      size: file.content.length,
+      content,
+      encoding: 'base64',
+    });
+    return true;
+  }
+
+  return false;
 }
 
 export async function startMockGitHub(): Promise<void> {
   if (mockServer) return;
 
   mockServer = createServer((req: IncomingMessage, res: ServerResponse) => {
-    res.setHeader('Content-Type', 'application/json');
+    const { pathname, searchParams } = parseUrl(req.url ?? '/');
 
-    if (req.url === '/user' && req.method === 'GET') {
-      res.setHeader('x-oauth-scopes', 'repo, read:org');
-      res.writeHead(200);
-      res.end(JSON.stringify({
+    if (pathname === '/user' && req.method === 'GET') {
+      send(res, 200, {
         login: 'test-user',
         name: 'Test User',
         id: 1,
-      }));
+      }, { 'x-oauth-scopes': 'repo, read:org' });
       return;
     }
 
-    res.writeHead(404);
-    res.end(JSON.stringify({ message: 'Not Found' }));
+    if (fixtureEnabled && req.method === 'GET' && pathname === '/user/repos') {
+      send(res, 200, FIXTURE_REPOS.map((r) => ({
+        name: r.name,
+        full_name: r.full_name,
+        private: r.private,
+        default_branch: r.default_branch,
+        owner: { login: r.owner },
+      })));
+      return;
+    }
+
+    if (fixtureEnabled && req.method === 'GET' && handleFixture(pathname, searchParams, res)) {
+      return;
+    }
+
+    send(res, 404, { message: 'Not Found' });
   });
 
   await new Promise<void>((resolve) => {
@@ -42,4 +151,5 @@ export async function stopMockGitHub(): Promise<void> {
   await new Promise<void>((resolve) => mockServer!.close(() => resolve()));
   mockServer = null;
   mockPort = 0;
+  fixtureEnabled = false;
 }

@@ -2,10 +2,6 @@ import { Given, When, Then } from '@cucumber/cucumber';
 
 // ── Background / Setup ──────────────────────────────────────────────
 
-Given('the repository {string} with the standard fixture', function (_repo: string) {
-  return 'pending';
-});
-
 Given(/^perimeter "([^"]*)" grants tools \[([^\]]*)\]$/, function (_name: string, _tools: string) {
   return 'pending';
 });
@@ -123,10 +119,6 @@ Then('{string} is visible', function (_branch: string) {
 });
 
 Then('{string} is not visible', function (_branch: string) {
-  return 'pending';
-});
-
-Then('the error has the same shape as for a truly nonexistent branch', function () {
   return 'pending';
 });
 

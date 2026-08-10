@@ -2,6 +2,8 @@ import { startServer } from '../server/http.js';
 import { TOOLS } from '../core/tools-table.js';
 import { loadConfig } from '../config/load.js';
 import { runPerimeterCommand } from './perimeter.js';
+import { runBranchesCommand } from './branches.js';
+import { runReposCommand } from './repos.js';
 
 const VERSION = '0.0.1';
 
@@ -19,13 +21,15 @@ COMMANDS
   perimeter list        List perimeters on a running server
   perimeter show        Show one perimeter's configuration
   perimeter delete      Delete a perimeter and unbind /mcp/<id>
+  branches list         List branches of a GitHub repository
+  repos list            List repositories visible to the token
 
 OPTIONS (serve)
   --token <TOKEN>    GitHub personal access token (or set GITHUB_TOKEN)
   --port <PORT>      Port to listen on (default: 7400)
   --config <PATH>    Path to config YAML (default: config.yaml)
 
-OPTIONS (perimeter)
+OPTIONS (perimeter / branches)
   --url <URL>        Server URL (default: http://127.0.0.1:7400)
   --repo <owner/repo>
   --read <glob>
@@ -38,6 +42,8 @@ GLOBAL OPTIONS
 
 EXAMPLES
   git-blinder serve --token ghp_xxxxx
+  git-blinder branches list --repo acme/platform
+  git-blinder repos list
   git-blinder perimeter create infra --repo acme/platform --read 'infra/**' --write 'infra/aws/**'
   git-blinder perimeter list
   git-blinder perimeter show infra
@@ -50,6 +56,8 @@ ENDPOINTS (when running)
   POST /mcp/<id>         MCP protocol (scoped to perimeter)
   GET  /api/perimeters   List perimeters
   POST /api/perimeters   Create a perimeter
+  GET  /api/repos/:owner/:repo/branches   List repository branches
+  GET  /api/repos                         List repositories for the token
 
 DOCS
   Spec:     SPEC.md
@@ -103,6 +111,16 @@ if (command === 'tools') {
 
 if (command === 'perimeter') {
   await runPerimeterCommand(args.slice(1));
+  process.exit(0);
+}
+
+if (command === 'branches') {
+  await runBranchesCommand(args.slice(1));
+  process.exit(0);
+}
+
+if (command === 'repos') {
+  await runReposCommand(args.slice(1));
   process.exit(0);
 }
 
