@@ -55,3 +55,23 @@ Feature: Perimeter MCP endpoints
     When an MCP client calls tools/list on /mcp
     Then the tool list contains the tools available through the token
     And no perimeter filtering is applied
+
+  # ── Deletion unbinds the MCP endpoint ──────────────────────────────
+
+  Scenario: Deleting a perimeter removes its MCP endpoint
+    Given perimeter "infra" already exists on repo "acme/platform"
+    When the operator deletes perimeter "infra"
+    And the operator requests GET /mcp/infra
+    Then the response status is 404
+
+  Scenario: Deleted perimeter disappears from GET /mcp
+    Given perimeter "infra" already exists on repo "acme/platform"
+    And perimeter "landing" already exists on repo "acme/platform"
+    When the operator deletes perimeter "infra"
+    And the operator requests GET /mcp
+    Then the perimeters list contains "landing"
+    And the perimeters list does not contain "infra"
+
+  Scenario: Deleting an unknown perimeter fails
+    When the operator deletes perimeter "unknown"
+    Then the deletion fails with "not found"

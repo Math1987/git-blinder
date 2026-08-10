@@ -108,6 +108,10 @@ export async function createAppServer(
     perimeterHandlers.set(perimeter.id, toNodeHandler(createMcpHandler(() => mcpServer)));
   }
 
+  function unregisterPerimeterHandler(id: string): void {
+    perimeterHandlers.delete(id);
+  }
+
   async function handleApi(req: IncomingMessage, res: ServerResponse, url: string): Promise<boolean> {
     if (url === '/api/perimeters' || url === '/api/perimeters/') {
       if (req.method === 'GET') {
@@ -142,17 +146,36 @@ export async function createAppServer(
     }
 
     const showMatch = url.match(/^\/api\/perimeters\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])\/?$/);
-    if (showMatch && req.method === 'GET') {
-      try {
-        jsonResponse(res, 200, perimeterPayload(registry.get(showMatch[1])));
-      } catch (err) {
-        if (err instanceof PerimeterNotFoundError) {
-          jsonResponse(res, 404, { error: err.message });
-        } else {
-          jsonResponse(res, 500, { error: 'Internal server error' });
+    if (showMatch) {
+      const id = showMatch[1];
+
+      if (req.method === 'GET') {
+        try {
+          jsonResponse(res, 200, perimeterPayload(registry.get(id)));
+        } catch (err) {
+          if (err instanceof PerimeterNotFoundError) {
+            jsonResponse(res, 404, { error: err.message });
+          } else {
+            jsonResponse(res, 500, { error: 'Internal server error' });
+          }
         }
+        return true;
       }
-      return true;
+
+      if (req.method === 'DELETE') {
+        try {
+          registry.delete(id);
+          unregisterPerimeterHandler(id);
+          jsonResponse(res, 200, { deleted: id });
+        } catch (err) {
+          if (err instanceof PerimeterNotFoundError) {
+            jsonResponse(res, 404, { error: err.message });
+          } else {
+            jsonResponse(res, 500, { error: 'Internal server error' });
+          }
+        }
+        return true;
+      }
     }
 
     return false;

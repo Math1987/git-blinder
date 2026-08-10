@@ -67,6 +67,13 @@ export class PerimeterRegistry {
     return Array.from(this.store.keys());
   }
 
+  delete(id: string): void {
+    if (!this.store.has(id)) {
+      throw new PerimeterNotFoundError(id);
+    }
+    this.store.delete(id);
+  }
+
   toMap(): Map<string, ResolvedPerimeter> {
     return new Map(this.store);
   }

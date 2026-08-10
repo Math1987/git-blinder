@@ -4,7 +4,8 @@ function usage(): never {
   console.error(`Usage:
   git-blinder perimeter create <id> --repo <owner/repo> --read <glob> [--write <glob>] [--tools <a,b,c>] [--url <url>]
   git-blinder perimeter list [--url <url>]
-  git-blinder perimeter show <id> [--url <url>]`);
+  git-blinder perimeter show <id> [--url <url>]
+  git-blinder perimeter delete <id> [--url <url>]`);
   process.exit(1);
 }
 
@@ -130,6 +131,24 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     if (body.tools) {
       console.log(`  tools: ${body.tools.join(', ')}`);
     }
+    return;
+  }
+
+  if (sub === 'delete') {
+    const id = positional[0];
+    if (!id) usage();
+
+    const { status, body } = await api(url, `/api/perimeters/${id}`, { method: 'DELETE' });
+    if (status === 404) {
+      console.error(`Error: ${body.error ?? 'not found'}`);
+      process.exit(1);
+    }
+    if (status >= 400) {
+      console.error(`Error: ${body.error ?? 'failed to delete perimeter'}`);
+      process.exit(1);
+    }
+
+    console.log(`Deleted perimeter "${body.deleted ?? id}"`);
     return;
   }
 

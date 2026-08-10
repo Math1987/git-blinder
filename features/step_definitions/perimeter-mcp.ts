@@ -136,3 +136,32 @@ Then('no perimeter tool filtering is applied', function () {
   assert.ok(Array.isArray(tools), 'Expected tools array');
   assert.strictEqual(tools.length, 7, `Expected 7 tools (no tool subset), got ${tools.length}`);
 });
+
+When('the operator deletes perimeter {string}', async function (id: string) {
+  await ensureServer();
+  await runCli(['perimeter', 'delete', id, '--url', baseUrl()]);
+  if (world.lastExitCode !== 0) {
+    world.lastCreateError = (world.lastStderr ?? '') + (world.lastStdout ?? '');
+  }
+});
+
+Then('the deletion fails with {string}', function (snippet: string) {
+  assert.notStrictEqual(world.lastExitCode, 0, 'Expected delete to fail');
+  const output = (world.lastCreateError ?? '') + (world.lastStderr ?? '') + (world.lastStdout ?? '');
+  assert.ok(
+    output.toLowerCase().includes(snippet.toLowerCase()),
+    `Expected error containing "${snippet}", got: ${output}`,
+  );
+});
+
+Then('the perimeters list does not contain {string}', function (id: string) {
+  const list = world.lastResponse?.body?.perimeters;
+  assert.ok(Array.isArray(list), `Expected perimeters array, got ${JSON.stringify(world.lastResponse?.body)}`);
+  assert.ok(!list.includes(id), `Expected "${id}" absent from ${JSON.stringify(list)}`);
+});
+
+Then('the perimeters list contains {string}', function (id: string) {
+  const list = world.lastResponse?.body?.perimeters;
+  assert.ok(Array.isArray(list), `Expected perimeters array, got ${JSON.stringify(world.lastResponse?.body)}`);
+  assert.ok(list.includes(id), `Expected "${id}" in ${JSON.stringify(list)}`);
+});

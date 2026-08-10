@@ -18,6 +18,7 @@ COMMANDS
   perimeter create      Create a perimeter on a running server
   perimeter list        List perimeters on a running server
   perimeter show        Show one perimeter's configuration
+  perimeter delete      Delete a perimeter and unbind /mcp/<id>
 
 OPTIONS (serve)
   --token <TOKEN>    GitHub personal access token (or set GITHUB_TOKEN)
