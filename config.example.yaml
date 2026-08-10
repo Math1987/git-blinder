@@ -1,0 +1,27 @@
+perimeters:
+  infra-auditor:
+    repo: acme/platform
+    read:
+      - "infra/**"
+    write: []
+
+  infra-builder:
+    repo: acme/platform
+    read:
+      - "infra/**"
+    write:
+      - "infra/aws/**"
+    tools:
+      - get_tree
+      - get_file
+      - get_files
+      - push_files
+      - list_branches
+      - list_commits
+
+  landing-writer:
+    repo: acme/platform
+    read:
+      - "apps/landing/**"
+    write:
+      - "apps/landing/**"

@@ -1,5 +1,6 @@
 import { startServer } from '../server/http.js';
 import { TOOLS } from '../core/tools-table.js';
+import { loadConfig } from '../config/load.js';
 
 const VERSION = '0.0.1';
 
@@ -15,22 +16,24 @@ COMMANDS
   tools    List available tools
 
 OPTIONS (serve)
-  --token <TOKEN>   GitHub personal access token (or set GITHUB_TOKEN)
-  --port <PORT>     Port to listen on (default: 7400)
+  --token <TOKEN>    GitHub personal access token (or set GITHUB_TOKEN)
+  --port <PORT>      Port to listen on (default: 7400)
+  --config <PATH>    Path to config YAML (default: config.yaml)
 
 GLOBAL OPTIONS
-  --help, -h        Show this help message
-  --version, -v     Show version
+  --help, -h         Show this help message
+  --version, -v      Show version
 
 EXAMPLES
   git-blinder serve --token ghp_xxxxx
+  git-blinder serve --token ghp_xxxxx --config perimeters.yaml
   git-blinder tools
-  GITHUB_TOKEN=ghp_xxxxx git-blinder serve
-  git-blinder serve --token ghp_xxxxx --port 8000
 
 ENDPOINTS (when running)
-  GET  /mcp         Server status (health check)
-  POST /mcp         MCP protocol (tools/list, tools/call)
+  GET  /mcp              Server status + perimeters list
+  POST /mcp              MCP protocol (unfiltered, all tools)
+  GET  /mcp/<id>         Perimeter status
+  POST /mcp/<id>         MCP protocol (scoped to perimeter)
 
 DOCS
   Spec:     SPEC.md
@@ -38,15 +41,18 @@ DOCS
   Tests:    features/
 `.trim();
 
-function parseArgs(argv: string[]): { token?: string; port: number } {
+function parseArgs(argv: string[]): { token?: string; port: number; config: string } {
   let token: string | undefined;
   let port = 7400;
+  let config = 'config.yaml';
 
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--token' && argv[i + 1]) {
       token = argv[++i];
     } else if (argv[i] === '--port' && argv[i + 1]) {
       port = parseInt(argv[++i], 10);
+    } else if (argv[i] === '--config' && argv[i + 1]) {
+      config = argv[++i];
     }
   }
 
@@ -54,7 +60,7 @@ function parseArgs(argv: string[]): { token?: string; port: number } {
     token = process.env.GITHUB_TOKEN;
   }
 
-  return { token, port };
+  return { token, port, config };
 }
 
 const args = process.argv.slice(2);
@@ -85,11 +91,12 @@ if (command !== 'serve') {
   process.exit(1);
 }
 
-const { token, port } = parseArgs(args.slice(1));
+const { token, port, config } = parseArgs(args.slice(1));
 
 if (!token) {
   console.error('Error: a GitHub token is required.\nUse --token <TOKEN> or set GITHUB_TOKEN.');
   process.exit(1);
 }
 
-startServer(token, port);
+const { perimeters } = loadConfig(config);
+startServer(token, port, perimeters);
