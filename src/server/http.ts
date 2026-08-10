@@ -12,6 +12,9 @@ import {
   InvalidPerimeterIdError,
   PerimeterAlreadyExistsError,
   PerimeterNotFoundError,
+  BranchAlreadyAllowedError,
+  BranchNotAllowedError,
+  CannotRemoveDefaultBranchError,
   PerimeterRegistry,
 } from './perimeter-registry.js';
 
@@ -83,6 +86,8 @@ function perimeterPayload(p: ResolvedPerimeter) {
     read: p.read,
     write: p.write,
     tools: p.tools,
+    default_branch: p.defaultBranch,
+    branches: p.branches,
   };
 }
 
@@ -131,7 +136,21 @@ export async function createAppServer(
             write: body.write ?? [],
             tools: body.tools,
           });
-          const perimeter = registry.create(id, config);
+
+          const [owner, repoName] = config.repo.split('/');
+          let defaultBranch = 'main';
+          try {
+            const repoRes = await upstream.octokit.rest.repos.get({ owner, repo: repoName });
+            defaultBranch = repoRes.data.default_branch;
+          } catch (err: any) {
+            if (err.status === 404) {
+              jsonResponse(res, 404, { error: `Repository "${config.repo}" not found` });
+              return true;
+            }
+            throw err;
+          }
+
+          const perimeter = registry.create(id, config, defaultBranch);
           registerPerimeterHandler(perimeter);
           jsonResponse(res, 201, perimeterPayload(perimeter));
         } catch (err: any) {
@@ -145,6 +164,92 @@ export async function createAppServer(
         }
         return true;
       }
+    }
+
+    const branchCollectionMatch = pathname.match(
+      /^\/api\/perimeters\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])\/branches\/?$/,
+    );
+    if (branchCollectionMatch) {
+      const id = branchCollectionMatch[1];
+
+      if (req.method === 'GET') {
+        try {
+          const p = registry.get(id);
+          jsonResponse(res, 200, {
+            id: p.id,
+            default_branch: p.defaultBranch,
+            branches: p.branches,
+          });
+        } catch (err) {
+          if (err instanceof PerimeterNotFoundError) {
+            jsonResponse(res, 404, { error: err.message });
+          } else {
+            jsonResponse(res, 500, { error: 'Internal server error' });
+          }
+        }
+        return true;
+      }
+
+      if (req.method === 'POST') {
+        try {
+          const body = await parseBody(req) as Record<string, unknown>;
+          const branch = String(body.name ?? '').trim();
+          if (!branch) {
+            jsonResponse(res, 400, { error: 'Branch name is required' });
+            return true;
+          }
+
+          const p = registry.get(id);
+          try {
+            await upstream.octokit.rest.repos.getBranch({
+              owner: p.owner,
+              repo: p.repoName,
+              branch,
+            });
+          } catch (err: any) {
+            if (err.status === 404) {
+              jsonResponse(res, 404, {
+                error: `Branch "${branch}" does not exist on GitHub for ${p.repo}. Create it on GitHub first, then add it to the perimeter.`,
+              });
+              return true;
+            }
+            throw err;
+          }
+
+          const updated = registry.addBranch(id, branch);
+          jsonResponse(res, 200, perimeterPayload(updated));
+        } catch (err: any) {
+          if (err instanceof PerimeterNotFoundError) {
+            jsonResponse(res, 404, { error: err.message });
+          } else if (err instanceof BranchAlreadyAllowedError) {
+            jsonResponse(res, 409, { error: err.message });
+          } else {
+            jsonResponse(res, 400, { error: err.message ?? 'Failed to add branch' });
+          }
+        }
+        return true;
+      }
+    }
+
+    const branchItemMatch = pathname.match(
+      /^\/api\/perimeters\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])\/branches\/([^/]+)\/?$/,
+    );
+    if (branchItemMatch && req.method === 'DELETE') {
+      const id = branchItemMatch[1];
+      const branch = decodeURIComponent(branchItemMatch[2]);
+      try {
+        const updated = registry.removeBranch(id, branch);
+        jsonResponse(res, 200, perimeterPayload(updated));
+      } catch (err: any) {
+        if (err instanceof PerimeterNotFoundError || err instanceof BranchNotAllowedError) {
+          jsonResponse(res, 404, { error: err.message });
+        } else if (err instanceof CannotRemoveDefaultBranchError) {
+          jsonResponse(res, 400, { error: err.message });
+        } else {
+          jsonResponse(res, 500, { error: 'Internal server error' });
+        }
+      }
+      return true;
     }
 
     const showMatch = pathname.match(/^\/api\/perimeters\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])\/?$/);

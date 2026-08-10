@@ -24,6 +24,27 @@ export class InvalidPerimeterIdError extends Error {
   }
 }
 
+export class BranchAlreadyAllowedError extends Error {
+  constructor(id: string, branch: string) {
+    super(`Branch "${branch}" is already allowed on perimeter "${id}"`);
+    this.name = 'BranchAlreadyAllowedError';
+  }
+}
+
+export class BranchNotAllowedError extends Error {
+  constructor(id: string, branch: string) {
+    super(`Branch "${branch}" is not on perimeter "${id}"`);
+    this.name = 'BranchNotAllowedError';
+  }
+}
+
+export class CannotRemoveDefaultBranchError extends Error {
+  constructor(id: string, branch: string) {
+    super(`Cannot remove default branch "${branch}" from perimeter "${id}"`);
+    this.name = 'CannotRemoveDefaultBranchError';
+  }
+}
+
 /**
  * In-memory perimeter store. Mutable at runtime so the operator can
  * create/list/show without restarting (MCP route binding may follow).
@@ -37,14 +58,18 @@ export class PerimeterRegistry {
     }
   }
 
-  create(id: string, config: PerimeterConfig): ResolvedPerimeter {
+  create(id: string, config: PerimeterConfig, defaultBranch?: string): ResolvedPerimeter {
     if (!PERIMETER_ID_RE.test(id)) {
       throw new InvalidPerimeterIdError(id);
     }
     if (this.store.has(id)) {
       throw new PerimeterAlreadyExistsError(id);
     }
-    const perimeter = resolvePerimeter(id, config);
+    const perimeter = resolvePerimeter(id, {
+      ...config,
+      default_branch: defaultBranch ?? config.default_branch,
+      branches: defaultBranch ? [defaultBranch] : config.branches,
+    });
     this.store.set(id, perimeter);
     return perimeter;
   }
@@ -72,6 +97,35 @@ export class PerimeterRegistry {
       throw new PerimeterNotFoundError(id);
     }
     this.store.delete(id);
+  }
+
+  addBranch(id: string, branch: string): ResolvedPerimeter {
+    const perimeter = this.get(id);
+    if (perimeter.branches.includes(branch)) {
+      throw new BranchAlreadyAllowedError(id, branch);
+    }
+    const updated: ResolvedPerimeter = {
+      ...perimeter,
+      branches: [...perimeter.branches, branch],
+    };
+    this.store.set(id, updated);
+    return updated;
+  }
+
+  removeBranch(id: string, branch: string): ResolvedPerimeter {
+    const perimeter = this.get(id);
+    if (branch === perimeter.defaultBranch) {
+      throw new CannotRemoveDefaultBranchError(id, branch);
+    }
+    if (!perimeter.branches.includes(branch)) {
+      throw new BranchNotAllowedError(id, branch);
+    }
+    const updated: ResolvedPerimeter = {
+      ...perimeter,
+      branches: perimeter.branches.filter((b) => b !== branch),
+    };
+    this.store.set(id, updated);
+    return updated;
   }
 
   toMap(): Map<string, ResolvedPerimeter> {

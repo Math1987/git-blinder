@@ -7,6 +7,8 @@ export const perimeterSchema = z.object({
   read: z.array(z.string()).default([]),
   write: z.array(z.string()).default([]),
   tools: z.array(z.string()).optional(),
+  default_branch: z.string().optional(),
+  branches: z.array(z.string()).optional(),
 });
 
 export const configSchema = z.object({
@@ -27,10 +29,18 @@ export interface ResolvedPerimeter {
   read: string[];
   write: string[];
   tools: string[] | null;
+  /** Repository default branch (always allowed, cannot be removed). */
+  defaultBranch: string;
+  /** Allowlist of branch names the orchestrator may bind. */
+  branches: string[];
 }
 
 export function resolvePerimeter(id: string, config: PerimeterConfig): ResolvedPerimeter {
   const [owner, repoName] = config.repo.split('/');
+  const defaultBranch = config.default_branch ?? 'main';
+  const branches = config.branches?.length
+    ? Array.from(new Set([defaultBranch, ...config.branches]))
+    : [defaultBranch];
   return {
     id,
     repo: config.repo,
@@ -39,5 +49,7 @@ export function resolvePerimeter(id: string, config: PerimeterConfig): ResolvedP
     read: config.read,
     write: config.write,
     tools: config.tools ?? null,
+    defaultBranch,
+    branches,
   };
 }

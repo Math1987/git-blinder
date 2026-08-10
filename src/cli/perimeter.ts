@@ -5,7 +5,10 @@ function usage(): never {
   git-blinder perimeter create <id> --repo <owner/repo> --read <glob> [--write <glob>] [--tools <a,b,c>] [--url <url>]
   git-blinder perimeter list [--url <url>]
   git-blinder perimeter show <id> [--url <url>]
-  git-blinder perimeter delete <id> [--url <url>]`);
+  git-blinder perimeter delete <id> [--url <url>]
+  git-blinder perimeter branch list <id> [--url <url>]
+  git-blinder perimeter branch add <id> <branch> [--url <url>]
+  git-blinder perimeter branch remove <id> <branch> [--url <url>]`);
   process.exit(1);
 }
 
@@ -43,6 +46,18 @@ async function api(url: string, path: string, init?: RequestInit): Promise<{ sta
   return { status: res.status, body };
 }
 
+function printPerimeter(body: any): void {
+  console.log(`Perimeter: ${body.id}`);
+  console.log(`  repo:     ${body.repo}`);
+  console.log(`  read:     ${body.read.join(', ') || '(none)'}`);
+  console.log(`  write:    ${body.write.join(', ') || '(none)'}`);
+  console.log(`  default:  ${body.default_branch}`);
+  console.log(`  branches: ${body.branches.join(', ')}`);
+  if (body.tools) {
+    console.log(`  tools:    ${body.tools.join(', ')}`);
+  }
+}
+
 export async function runPerimeterCommand(argv: string[]): Promise<void> {
   const sub = argv[0];
   if (!sub || sub === '--help' || sub === '-h') usage();
@@ -78,10 +93,12 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     }
 
     console.log(`Created perimeter "${body.id}" on ${body.repo}`);
-    console.log(`  read:  ${body.read.join(', ') || '(none)'}`);
-    console.log(`  write: ${body.write.join(', ') || '(none)'}`);
+    console.log(`  read:     ${body.read.join(', ') || '(none)'}`);
+    console.log(`  write:    ${body.write.join(', ') || '(none)'}`);
+    console.log(`  default:  ${body.default_branch}`);
+    console.log(`  branches: ${body.branches.join(', ')}`);
     if (body.tools) {
-      console.log(`  tools: ${body.tools.join(', ')}`);
+      console.log(`  tools:    ${body.tools.join(', ')}`);
     }
     return;
   }
@@ -102,9 +119,10 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     console.log('Perimeters:\n');
     for (const p of perimeters) {
       console.log(`  ${p.id}`);
-      console.log(`    repo:  ${p.repo}`);
-      console.log(`    read:  ${p.read.join(', ') || '(none)'}`);
-      console.log(`    write: ${p.write.join(', ') || '(none)'}`);
+      console.log(`    repo:     ${p.repo}`);
+      console.log(`    read:     ${p.read.join(', ') || '(none)'}`);
+      console.log(`    write:    ${p.write.join(', ') || '(none)'}`);
+      console.log(`    branches: ${(p.branches ?? []).join(', ')}`);
       console.log('');
     }
     return;
@@ -124,13 +142,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
       process.exit(1);
     }
 
-    console.log(`Perimeter: ${body.id}`);
-    console.log(`  repo:  ${body.repo}`);
-    console.log(`  read:  ${body.read.join(', ') || '(none)'}`);
-    console.log(`  write: ${body.write.join(', ') || '(none)'}`);
-    if (body.tools) {
-      console.log(`  tools: ${body.tools.join(', ')}`);
-    }
+    printPerimeter(body);
     return;
   }
 
@@ -150,6 +162,67 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
 
     console.log(`Deleted perimeter "${body.deleted ?? id}"`);
     return;
+  }
+
+  if (sub === 'branch') {
+    const action = positional[0];
+    const id = positional[1];
+    const branch = positional[2];
+
+    if (!action || !id) usage();
+
+    if (action === 'list') {
+      const { status, body } = await api(url, `/api/perimeters/${id}/branches`);
+      if (status === 404) {
+        console.error(`Error: ${body.error ?? 'not found'}`);
+        process.exit(1);
+      }
+      if (status >= 400) {
+        console.error(`Error: ${body.error ?? 'failed to list branches'}`);
+        process.exit(1);
+      }
+
+      console.log(`Perimeter: ${body.id}`);
+      console.log(`Default branch: ${body.default_branch}`);
+      console.log('Allowed branches:\n');
+      for (const b of body.branches ?? []) {
+        const mark = b === body.default_branch ? ' (default)' : '';
+        console.log(`  ${b}${mark}`);
+      }
+      return;
+    }
+
+    if (action === 'add') {
+      if (!branch) usage();
+      const { status, body } = await api(url, `/api/perimeters/${id}/branches`, {
+        method: 'POST',
+        body: JSON.stringify({ name: branch }),
+      });
+      if (status >= 400) {
+        console.error(`Error: ${body.error ?? 'failed to add branch'}`);
+        process.exit(1);
+      }
+      console.log(`Added branch "${branch}" to perimeter "${id}"`);
+      console.log(`  branches: ${body.branches.join(', ')}`);
+      return;
+    }
+
+    if (action === 'remove') {
+      if (!branch) usage();
+      const { status, body } = await api(url, `/api/perimeters/${id}/branches/${encodeURIComponent(branch)}`, {
+        method: 'DELETE',
+      });
+      if (status >= 400) {
+        console.error(`Error: ${body.error ?? 'failed to remove branch'}`);
+        process.exit(1);
+      }
+      console.log(`Removed branch "${branch}" from perimeter "${id}"`);
+      console.log(`  branches: ${body.branches.join(', ')}`);
+      return;
+    }
+
+    console.error(`Unknown branch action: ${action}`);
+    usage();
   }
 
   console.error(`Unknown perimeter command: ${sub}`);

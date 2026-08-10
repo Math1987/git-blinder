@@ -21,6 +21,7 @@ COMMANDS
   perimeter list        List perimeters on a running server
   perimeter show        Show one perimeter's configuration
   perimeter delete      Delete a perimeter and unbind /mcp/<id>
+  perimeter branch      List/add/remove allowed branches on a perimeter
   branches list         List branches of a GitHub repository
   repos list            List repositories visible to the token
 

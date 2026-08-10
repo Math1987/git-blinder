@@ -5,7 +5,7 @@ import type { ResolvedPerimeter } from '../../src/config/schema.js';
 function makePerimeter(read: string[] = ['infra/**']): ResolvedPerimeter {
   return {
     id: 'test', repo: 'acme/platform', owner: 'acme', repoName: 'platform',
-    read, write: [], tools: null,
+    read, write: [], tools: null, defaultBranch: 'main', branches: ['main'],
   };
 }
 

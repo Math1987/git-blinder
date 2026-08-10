@@ -11,6 +11,7 @@ Gherkin scenarios that describe what an agent **perceives and can do** through g
 | `cli/03_perimeter_mcp.feature` | CLI: `/mcp/<id>` binding, scoped tools/list |
 | `cli/04_branches.feature` | CLI: list repository branches |
 | `cli/05_repos.feature` | CLI: list repositories visible to the token |
+| `cli/06_perimeter_branches.feature` | CLI: perimeter branch allowlist add/list/remove |
 | `support/01_api_perimeters.feature` | Internal REST `/api/perimeters` (harness) |
 | `01_tools.feature` | Tool visibility per perimeter |
 | `02_paths.feature` | Path-scoped read / write |

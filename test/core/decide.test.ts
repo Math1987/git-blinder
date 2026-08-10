@@ -11,6 +11,8 @@ function makePerimeter(overrides: Partial<ResolvedPerimeter> = {}): ResolvedPeri
     read: ['infra/**'],
     write: ['infra/aws/**'],
     tools: null,
+    defaultBranch: 'main',
+    branches: ['main'],
     ...overrides,
   };
 }

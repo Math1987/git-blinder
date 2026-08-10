@@ -57,6 +57,22 @@ function handleFixture(pathname: string, searchParams: URLSearchParams, res: Ser
     return true;
   }
 
+  const branchMatch = pathname.match(new RegExp(`^${repoBase}/branches/([^/]+)$`));
+  if (branchMatch) {
+    const name = decodeURIComponent(branchMatch[1]);
+    const found = BRANCHES.find((b) => b.name === name);
+    if (!found) {
+      send(res, 404, { message: 'Branch not found' });
+      return true;
+    }
+    send(res, 200, {
+      name: found.name,
+      commit: { sha: found.sha },
+      protected: false,
+    });
+    return true;
+  }
+
   const compareMatch = pathname.match(
     new RegExp(`^${repoBase}/compare/([^/]+)\\.\\.\\.([^/]+)$`),
   );

@@ -15,6 +15,8 @@ const INFRA_PERIMETER: ResolvedPerimeter = {
   read: ['infra/**'],
   write: [],
   tools: ['get_file', 'get_tree', 'list_branches'],
+  defaultBranch: 'main',
+  branches: ['main'],
 };
 
 const LANDING_PERIMETER: ResolvedPerimeter = {
@@ -25,6 +27,8 @@ const LANDING_PERIMETER: ResolvedPerimeter = {
   read: ['apps/landing/**'],
   write: ['apps/landing/**'],
   tools: null,
+  defaultBranch: 'main',
+  branches: ['main'],
 };
 
 function createMockGitHub(): Promise<{ server: Server; port: number }> {
