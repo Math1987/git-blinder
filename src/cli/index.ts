@@ -92,4 +92,4 @@ if (!token) {
   process.exit(1);
 }
 
-startServer(port);
+startServer(token, port);

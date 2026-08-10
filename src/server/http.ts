@@ -1,23 +1,26 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
-import { z } from 'zod/v4';
+import type { Octokit } from '@octokit/rest';
+import { createGitHubClient, type GitHubIdentity } from '../core/github.js';
+import { toolSchemas, createToolHandlers } from '../core/tool-handlers.js';
 import { TOOLS } from '../core/tools-table.js';
 
-function buildMcpServer(): McpServer {
+function buildMcpServer(octokit: Octokit): McpServer {
   const server = new McpServer({
     name: 'git-blinder-mcp',
     version: '0.0.1',
   });
 
+  const handlers = createToolHandlers(octokit);
+
   for (const tool of TOOLS) {
-    server.registerTool(
-      tool.name,
-      { description: tool.description, inputSchema: z.object({}) },
-      async () => ({
-        content: [{ type: 'text' as const, text: `Tool "${tool.name}" is not wired yet.` }],
-      }),
-    );
+    const schema = toolSchemas[tool.name as keyof typeof toolSchemas];
+    const handler = handlers[tool.name as keyof typeof handlers];
+    server.registerTool(tool.name, {
+      description: tool.description,
+      inputSchema: schema,
+    }, (args: any) => handler(args));
   }
 
   return server;
@@ -38,8 +41,32 @@ async function parseBody(req: IncomingMessage): Promise<unknown> {
   });
 }
 
-export function startServer(port: number): void {
-  const handler = createMcpHandler(buildMcpServer);
+export async function startServer(token: string, port: number): Promise<void> {
+  console.log('Validating GitHub token...');
+
+  let octokit: Octokit;
+  let identity: GitHubIdentity;
+  try {
+    ({ octokit, identity } = await createGitHubClient(token));
+  } catch (err: any) {
+    const status = err.status ?? '';
+    const msg = err.message ?? 'unknown error';
+    console.error(`Error: GitHub token validation failed.`);
+    if (status === 401) {
+      console.error('The token is invalid or expired.');
+    } else {
+      console.error(`GitHub API error (${status}): ${msg}`);
+    }
+    process.exit(1);
+  }
+
+  console.log(`Authenticated as ${identity.login}${identity.name ? ` (${identity.name})` : ''}`);
+  if (identity.scopes.length > 0) {
+    console.log(`Token scopes: ${identity.scopes.join(', ')}`);
+  }
+
+  const mcpServer = buildMcpServer(octokit);
+  const handler = createMcpHandler(() => mcpServer);
   const mcpHandler = toNodeHandler(handler);
 
   const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -51,6 +78,7 @@ export function startServer(port: number): void {
         res.end(JSON.stringify({
           name: 'git-blinder-mcp',
           status: 'running',
+          user: identity.login,
           perimeters: [],
         }));
         return;

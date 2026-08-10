@@ -2,14 +2,24 @@ import type { ToolDef } from './types.js';
 
 export const TOOLS: readonly ToolDef[] = [
   {
-    name: 'get_file',
+    name: 'get_tree',
     verb: 'read',
-    description: 'Get the contents of a file in a repository.',
+    description: 'List the file tree of a repository (recursive). Returns paths, types, and sizes.',
   },
   {
-    name: 'put_file',
+    name: 'get_file',
+    verb: 'read',
+    description: 'Get the contents of a single file in a repository.',
+  },
+  {
+    name: 'get_files',
+    verb: 'read',
+    description: 'Download file contents via tarball. Without paths: downloads the entire repo. With paths: only the listed files.',
+  },
+  {
+    name: 'push_files',
     verb: 'write',
-    description: 'Create or update a file in a repository.',
+    description: 'Create an atomic commit with one or more file changes on a branch.',
   },
   {
     name: 'list_branches',
