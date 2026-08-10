@@ -11,8 +11,8 @@
     "test": "vitest run",
     "test:e2e": "vitest run test/e2e",
     "test:core": "vitest run test/core",
-    "test:features": "NODE_OPTIONS='--import tsx' cucumber-js --import 'features/step_definitions/common.ts' --import 'features/step_definitions/cli.ts'",
-    "test:features:wip": "NODE_OPTIONS='--import tsx' cucumber-js --import 'features/step_definitions/common.ts' --import 'features/step_definitions/cli.ts' --tags @wip"
+    "test:features": "NODE_OPTIONS='--import tsx' cucumber-js --import 'features/step_definitions/support/mock-github.ts' --import 'features/step_definitions/common.ts' --import 'features/step_definitions/cli.ts'",
+    "test:features:wip": "NODE_OPTIONS='--import tsx' cucumber-js --import 'features/step_definitions/support/mock-github.ts' --import 'features/step_definitions/common.ts' --import 'features/step_definitions/cli.ts' --tags @wip"
   },
   "dependencies": {
     "@modelcontextprotocol/node": "^2.0.0",

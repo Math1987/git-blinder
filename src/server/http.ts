@@ -1,10 +1,17 @@
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse, type Server } from 'node:http';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import type { Octokit } from '@octokit/rest';
 import { createGitHubClient, type GitHubIdentity } from '../core/github.js';
 import { toolSchemas, createToolHandlers } from '../core/tool-handlers.js';
 import { TOOLS } from '../core/tools-table.js';
+
+export interface ServerHandle {
+  server: Server;
+  port: number;
+  identity: GitHubIdentity;
+  close: () => Promise<void>;
+}
 
 function buildMcpServer(octokit: Octokit): McpServer {
   const server = new McpServer({
@@ -41,29 +48,8 @@ async function parseBody(req: IncomingMessage): Promise<unknown> {
   });
 }
 
-export async function startServer(token: string, port: number): Promise<void> {
-  console.log('Validating GitHub token...');
-
-  let octokit: Octokit;
-  let identity: GitHubIdentity;
-  try {
-    ({ octokit, identity } = await createGitHubClient(token));
-  } catch (err: any) {
-    const status = err.status ?? '';
-    const msg = err.message ?? 'unknown error';
-    console.error(`Error: GitHub token validation failed.`);
-    if (status === 401) {
-      console.error('The token is invalid or expired.');
-    } else {
-      console.error(`GitHub API error (${status}): ${msg}`);
-    }
-    process.exit(1);
-  }
-
-  console.log(`Authenticated as ${identity.login}${identity.name ? ` (${identity.name})` : ''}`);
-  if (identity.scopes.length > 0) {
-    console.log(`Token scopes: ${identity.scopes.join(', ')}`);
-  }
+export async function createAppServer(token: string, port = 0): Promise<ServerHandle> {
+  const { octokit, identity } = await createGitHubClient(token);
 
   const mcpServer = buildMcpServer(octokit);
   const handler = createMcpHandler(() => mcpServer);
@@ -100,10 +86,45 @@ export async function startServer(token: string, port: number): Promise<void> {
     res.end(JSON.stringify({ error: 'Not found' }));
   });
 
-  httpServer.listen(port, '127.0.0.1', () => {
-    console.log(`git-blinder is running on http://127.0.0.1:${port}`);
+  const actualPort = await new Promise<number>((resolve) => {
+    httpServer.listen(port, '127.0.0.1', () => {
+      const addr = httpServer.address();
+      resolve(typeof addr === 'object' && addr ? addr.port : port);
+    });
   });
 
-  process.on('SIGTERM', () => httpServer.close());
-  process.on('SIGINT', () => httpServer.close());
+  return {
+    server: httpServer,
+    port: actualPort,
+    identity,
+    close: () => new Promise((resolve) => httpServer.close(() => resolve())),
+  };
+}
+
+export async function startServer(token: string, port: number): Promise<void> {
+  console.log('Validating GitHub token...');
+
+  let handle: ServerHandle;
+  try {
+    handle = await createAppServer(token, port);
+  } catch (err: any) {
+    const status = err.status ?? '';
+    const msg = err.message ?? 'unknown error';
+    console.error(`Error: GitHub token validation failed.`);
+    if (status === 401) {
+      console.error('The token is invalid or expired.');
+    } else {
+      console.error(`GitHub API error (${status}): ${msg}`);
+    }
+    process.exit(1);
+  }
+
+  console.log(`Authenticated as ${handle.identity.login}${handle.identity.name ? ` (${handle.identity.name})` : ''}`);
+  if (handle.identity.scopes.length > 0) {
+    console.log(`Token scopes: ${handle.identity.scopes.join(', ')}`);
+  }
+  console.log(`git-blinder is running on http://127.0.0.1:${handle.port}`);
+
+  process.on('SIGTERM', () => handle.close());
+  process.on('SIGINT', () => handle.close());
 }

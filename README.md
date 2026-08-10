@@ -89,14 +89,21 @@ Cursor (settings JSON):
 # Run from source (no link needed)
 npx tsx src/cli/index.ts serve --token ghp_xxxxx
 
-# Run tests
+# Run unit + E2E tests (vitest)
 npm test
 
 # Run only E2E tests
 npm run test:e2e
 
-# Run only unit tests
-npm run test:core
+# Run behavioral tests (Cucumber)
+npm run test:features
+
+# Run a specific feature file or directory
+npm run test:features -- features/cli/01_serve.feature
+npm run test:features -- features/cli/
+
+# Run only @wip scenarios
+npm run test:features:wip
 ```
 
 ## Docs
