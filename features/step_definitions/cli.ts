@@ -2,22 +2,9 @@ import { Given, When, Then, Before, After } from '@cucumber/cucumber';
 import { strict as assert } from 'node:assert';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { createAppServer, type ServerHandle } from '../../src/server/http.js';
+import { createAppServer } from '../../src/server/http.js';
 import { startMockGitHub, stopMockGitHub, getMockGitHubUrl } from './support/mock-github.js';
-
-interface CliWorld {
-  serverHandle?: ServerHandle;
-  lastExitCode?: number;
-  lastStdout?: string;
-  lastStderr?: string;
-  lastResponse?: { status: number; body: any; raw?: string };
-}
-
-const world: CliWorld = {};
-
-function baseUrl(): string {
-  return `http://127.0.0.1:${world.serverHandle!.port}`;
-}
+import { world, resetWorldTransient, baseUrl } from './support/world.js';
 
 function parseSSE(text: string): unknown {
   for (const line of text.split('\n')) {
@@ -29,6 +16,7 @@ function parseSSE(text: string): unknown {
 }
 
 Before(async function () {
+  resetWorldTransient();
   await startMockGitHub();
 });
 

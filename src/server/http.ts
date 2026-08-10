@@ -5,14 +5,22 @@ import type { Upstream } from '../upstream/types.js';
 import { createOctokitUpstream, type GitHubIdentity } from '../upstream/octokit.js';
 import { toolSchemas, createToolHandlers } from '../core/tool-handlers.js';
 import { TOOLS } from '../core/tools-table.js';
-import type { ResolvedPerimeter } from '../config/schema.js';
+import { perimeterSchema, type ResolvedPerimeter } from '../config/schema.js';
 import { isToolVisible } from '../core/decide.js';
 import { createScopedHandlers } from './handlers.js';
+import {
+  InvalidPerimeterIdError,
+  PerimeterAlreadyExistsError,
+  PerimeterNotFoundError,
+  PerimeterRegistry,
+} from './perimeter-registry.js';
 
 export interface ServerHandle {
   server: Server;
   port: number;
   identity: GitHubIdentity;
+  registry: PerimeterRegistry;
+  /** Snapshot helper for callers that still expect a Map. */
   perimeters: Map<string, ResolvedPerimeter>;
   close: () => Promise<void>;
 }
@@ -68,24 +76,92 @@ function jsonResponse(res: ServerResponse, status: number, body: unknown): void 
   res.end(JSON.stringify(body));
 }
 
+function perimeterPayload(p: ResolvedPerimeter) {
+  return {
+    id: p.id,
+    repo: p.repo,
+    read: p.read,
+    write: p.write,
+    tools: p.tools,
+  };
+}
+
 export async function createAppServer(
   token: string,
   port = 0,
-  perimeters = new Map<string, ResolvedPerimeter>(),
+  initialPerimeters = new Map<string, ResolvedPerimeter>(),
 ): Promise<ServerHandle> {
   const { upstream, identity } = await createOctokitUpstream(token);
+  const registry = new PerimeterRegistry(initialPerimeters);
 
   const rootMcpServer = buildRootMcpServer(upstream);
   const rootHandler = toNodeHandler(createMcpHandler(() => rootMcpServer));
 
   const perimeterHandlers = new Map<string, ReturnType<typeof toNodeHandler>>();
-  for (const [id, perimeter] of perimeters) {
+  for (const perimeter of registry.list()) {
     const mcpServer = buildPerimeterMcpServer(upstream, perimeter);
-    perimeterHandlers.set(id, toNodeHandler(createMcpHandler(() => mcpServer)));
+    perimeterHandlers.set(perimeter.id, toNodeHandler(createMcpHandler(() => mcpServer)));
+  }
+
+  function registerPerimeterHandler(perimeter: ResolvedPerimeter): void {
+    const mcpServer = buildPerimeterMcpServer(upstream, perimeter);
+    perimeterHandlers.set(perimeter.id, toNodeHandler(createMcpHandler(() => mcpServer)));
+  }
+
+  async function handleApi(req: IncomingMessage, res: ServerResponse, url: string): Promise<boolean> {
+    if (url === '/api/perimeters' || url === '/api/perimeters/') {
+      if (req.method === 'GET') {
+        jsonResponse(res, 200, { perimeters: registry.list().map(perimeterPayload) });
+        return true;
+      }
+
+      if (req.method === 'POST') {
+        try {
+          const body = await parseBody(req) as Record<string, unknown>;
+          const id = String(body.id ?? '');
+          const config = perimeterSchema.parse({
+            repo: body.repo,
+            read: body.read ?? [],
+            write: body.write ?? [],
+            tools: body.tools,
+          });
+          const perimeter = registry.create(id, config);
+          registerPerimeterHandler(perimeter);
+          jsonResponse(res, 201, perimeterPayload(perimeter));
+        } catch (err: any) {
+          if (err instanceof PerimeterAlreadyExistsError) {
+            jsonResponse(res, 409, { error: err.message });
+          } else if (err instanceof InvalidPerimeterIdError) {
+            jsonResponse(res, 400, { error: err.message });
+          } else {
+            jsonResponse(res, 400, { error: err.message ?? 'Invalid perimeter' });
+          }
+        }
+        return true;
+      }
+    }
+
+    const showMatch = url.match(/^\/api\/perimeters\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])\/?$/);
+    if (showMatch && req.method === 'GET') {
+      try {
+        jsonResponse(res, 200, perimeterPayload(registry.get(showMatch[1])));
+      } catch (err) {
+        if (err instanceof PerimeterNotFoundError) {
+          jsonResponse(res, 404, { error: err.message });
+        } else {
+          jsonResponse(res, 500, { error: 'Internal server error' });
+        }
+      }
+      return true;
+    }
+
+    return false;
   }
 
   const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const url = req.url ?? '/';
+
+    if (await handleApi(req, res, url)) return;
 
     if (url === '/mcp' || url === '/mcp/') {
       if (req.method === 'GET' && !req.headers.accept?.includes('text/event-stream')) {
@@ -93,7 +169,7 @@ export async function createAppServer(
           name: 'git-blinder-mcp',
           status: 'running',
           user: identity.login,
-          perimeters: Array.from(perimeters.keys()),
+          perimeters: registry.ids(),
         });
         return;
       }
@@ -112,13 +188,13 @@ export async function createAppServer(
       const perimeterId = perimeterMatch[1];
       const handler = perimeterHandlers.get(perimeterId);
 
-      if (!handler) {
+      if (!handler || !registry.has(perimeterId)) {
         jsonResponse(res, 404, { error: `Perimeter "${perimeterId}" not found` });
         return;
       }
 
       if (req.method === 'GET' && !req.headers.accept?.includes('text/event-stream')) {
-        const p = perimeters.get(perimeterId)!;
+        const p = registry.get(perimeterId);
         jsonResponse(res, 200, {
           name: `git-blinder-mcp/${perimeterId}`,
           status: 'running',
@@ -150,7 +226,10 @@ export async function createAppServer(
     server: httpServer,
     port: actualPort,
     identity,
-    perimeters,
+    registry,
+    get perimeters() {
+      return registry.toMap();
+    },
     close: () => new Promise((resolve) => httpServer.close(() => resolve())),
   };
 }
@@ -182,10 +261,10 @@ export async function startServer(
     console.log(`Token scopes: ${handle.identity.scopes.join(', ')}`);
   }
 
-  if (handle.perimeters.size > 0) {
+  if (handle.registry.list().length > 0) {
     console.log(`\nPerimeters:`);
-    for (const [id, p] of handle.perimeters) {
-      console.log(`  ${id} -> ${p.repo} (read: ${p.read.join(', ') || 'none'}, write: ${p.write.join(', ') || 'none'})`);
+    for (const p of handle.registry.list()) {
+      console.log(`  ${p.id} -> ${p.repo} (read: ${p.read.join(', ') || 'none'}, write: ${p.write.join(', ') || 'none'})`);
     }
   }
 

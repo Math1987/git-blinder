@@ -1,6 +1,7 @@
 import { startServer } from '../server/http.js';
 import { TOOLS } from '../core/tools-table.js';
 import { loadConfig } from '../config/load.js';
+import { runPerimeterCommand } from './perimeter.js';
 
 const VERSION = '0.0.1';
 
@@ -12,13 +13,22 @@ USAGE
   git-blinder <command> [options]
 
 COMMANDS
-  serve    Start the MCP server
-  tools    List available tools
+  serve                 Start the MCP server
+  tools                 List available tools
+  perimeter create      Create a perimeter on a running server
+  perimeter list        List perimeters on a running server
+  perimeter show        Show one perimeter's configuration
 
 OPTIONS (serve)
   --token <TOKEN>    GitHub personal access token (or set GITHUB_TOKEN)
   --port <PORT>      Port to listen on (default: 7400)
   --config <PATH>    Path to config YAML (default: config.yaml)
+
+OPTIONS (perimeter)
+  --url <URL>        Server URL (default: http://127.0.0.1:7400)
+  --repo <owner/repo>
+  --read <glob>
+  --write <glob>
 
 GLOBAL OPTIONS
   --help, -h         Show this help message
@@ -26,7 +36,9 @@ GLOBAL OPTIONS
 
 EXAMPLES
   git-blinder serve --token ghp_xxxxx
-  git-blinder serve --token ghp_xxxxx --config perimeters.yaml
+  git-blinder perimeter create infra --repo acme/platform --read 'infra/**' --write 'infra/aws/**'
+  git-blinder perimeter list
+  git-blinder perimeter show infra
   git-blinder tools
 
 ENDPOINTS (when running)
@@ -34,6 +46,8 @@ ENDPOINTS (when running)
   POST /mcp              MCP protocol (unfiltered, all tools)
   GET  /mcp/<id>         Perimeter status
   POST /mcp/<id>         MCP protocol (scoped to perimeter)
+  GET  /api/perimeters   List perimeters
+  POST /api/perimeters   Create a perimeter
 
 DOCS
   Spec:     SPEC.md
@@ -82,6 +96,11 @@ if (command === 'tools') {
     console.log(`  ${tool.name.padEnd(16)} [${tool.verb}]   ${tool.description}`);
   }
   console.log(`\n${TOOLS.length} tools total.`);
+  process.exit(0);
+}
+
+if (command === 'perimeter') {
+  await runPerimeterCommand(args.slice(1));
   process.exit(0);
 }
 
