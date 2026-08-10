@@ -29,6 +29,7 @@ OPTIONS (perimeter)
   --repo <owner/repo>
   --read <glob>
   --write <glob>
+  --tools <a,b,c>    Optional tool subset (comma-separated)
 
 GLOBAL OPTIONS
   --help, -h         Show this help message

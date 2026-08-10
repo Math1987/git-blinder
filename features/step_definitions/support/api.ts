@@ -15,6 +15,7 @@ export async function postPerimeter(body: {
   repo: string;
   read?: string[];
   write?: string[];
+  tools?: string[];
 }): Promise<{ status: number; body: any }> {
   await ensureServer();
   const res = await fetch(`${baseUrl()}/api/perimeters`, {
@@ -25,6 +26,7 @@ export async function postPerimeter(body: {
       repo: body.repo,
       read: body.read ?? [],
       write: body.write ?? [],
+      ...(body.tools ? { tools: body.tools } : {}),
     }),
   });
   return { status: res.status, body: await res.json() };

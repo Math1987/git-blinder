@@ -2,7 +2,7 @@ const DEFAULT_URL = 'http://127.0.0.1:7400';
 
 function usage(): never {
   console.error(`Usage:
-  git-blinder perimeter create <id> --repo <owner/repo> --read <glob> [--write <glob>] [--url <url>]
+  git-blinder perimeter create <id> --repo <owner/repo> --read <glob> [--write <glob>] [--tools <a,b,c>] [--url <url>]
   git-blinder perimeter list [--url <url>]
   git-blinder perimeter show <id> [--url <url>]`);
   process.exit(1);
@@ -16,6 +16,12 @@ function parseFlags(argv: string[]): Record<string, string> {
     }
   }
   return flags;
+}
+
+function parseTools(raw?: string): string[] | undefined {
+  if (!raw) return undefined;
+  const tools = raw.split(',').map((t) => t.trim()).filter(Boolean);
+  return tools.length > 0 ? tools : undefined;
 }
 
 async function api(url: string, path: string, init?: RequestInit): Promise<{ status: number; body: any }> {
@@ -49,6 +55,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     const id = positional[0];
     if (!id || !flags.repo || !flags.read) usage();
 
+    const tools = parseTools(flags.tools);
     const { status, body } = await api(url, '/api/perimeters', {
       method: 'POST',
       body: JSON.stringify({
@@ -56,6 +63,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
         repo: flags.repo,
         read: [flags.read],
         write: flags.write ? [flags.write] : [],
+        ...(tools ? { tools } : {}),
       }),
     });
 
@@ -71,6 +79,9 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     console.log(`Created perimeter "${body.id}" on ${body.repo}`);
     console.log(`  read:  ${body.read.join(', ') || '(none)'}`);
     console.log(`  write: ${body.write.join(', ') || '(none)'}`);
+    if (body.tools) {
+      console.log(`  tools: ${body.tools.join(', ')}`);
+    }
     return;
   }
 

@@ -8,6 +8,7 @@ Gherkin scenarios that describe what an agent **perceives and can do** through g
 |---|---|
 | `cli/01_serve.feature` | CLI: serve with token, root endpoint, list tools |
 | `cli/02_perimeter.feature` | CLI: perimeter create / list / show |
+| `cli/03_perimeter_mcp.feature` | CLI: `/mcp/<id>` binding, scoped tools/list |
 | `support/01_api_perimeters.feature` | Internal REST `/api/perimeters` (harness) |
 | `01_tools.feature` | Tool visibility per perimeter |
 | `02_paths.feature` | Path-scoped read / write |
