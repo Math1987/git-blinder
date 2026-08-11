@@ -382,24 +382,27 @@ npx tsx src/cli/index.ts serve --config config.yaml
 # Unit, integration, and E2E tests
 npm test
 
-# Behavioral contracts (includes scenarios still marked @wip)
+# All supported behavioral contracts
 npm run test:features
+
+# Two remaining Git-write harness scenarios
+npm run test:features:wip
 
 # One feature file
 npm run test:features -- features/cli/03_perimeter_mcp.feature
 ```
 
 The test suite uses a deterministic mock GitHub upstream; no real repository is
-needed for perimeter and filtering tests. The CLI contracts in
-[`features/cli/`](features/cli/) are wired and executable. The broader
-agent-perception contracts in `features/01_tools.feature` through
-`features/06_concurrency.feature` are still marked `@wip` and currently report
-as pending.
+needed for perimeter and filtering tests. CLI and agent-perception contracts
+are wired and executable. Two scenarios remain explicitly tagged `@wip` while
+the mock Git write flow is completed: a successful bound-branch write and the
+cross-perimeter check after a concurrent write.
 
 ## Documentation
 
 - [`SPEC.md`](SPEC.md) — product and security model
 - [`CLI-SPEC.md`](CLI-SPEC.md) — incremental CLI contract
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — development workflow and contribution areas
 - [`config.example.yaml`](config.example.yaml) — example perimeter configuration
 - [`features/`](features/) — Gherkin behavior contracts
 - [`gitblinder-sdd-lab`](https://github.com/Math1987/gitblinder-sdd-lab) — reproducible SDD workload

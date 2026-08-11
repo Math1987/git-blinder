@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Shared repository access compared with isolated folder access</title>
+  <desc id="desc">On the left, three agents all connect to one complete Git repository. On the right, the same three agents each connect to one unique folder inside the repository.</desc>
+
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#000000" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0 0 L12 6 L0 12 Z" fill="#171717"/>
+    </marker>
+    <style>
+      .sans { font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+      .heading { font-size: 22px; font-weight: 700; letter-spacing: 2.8px; fill: #171717; }
+    </style>
+
+    <!-- Reusable folder icon -->
+    <g id="folder">
+      <path d="M0 22 V15 C0 7 7 0 15 0 H48 L66 18 H125 C134 18 141 25 141 34 V99 C141 108 134 115 125 115 H16 C7 115 0 108 0 99Z" fill="#FFFFFF" stroke="#171717" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M2 36 H139" stroke="#171717" stroke-width="4"/>
+    </g>
+
+    <!-- Reusable agent icon -->
+    <g id="agent">
+      <path d="M50 0 V18" stroke="#171717" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="50" cy="0" r="6" fill="#171717"/>
+      <rect x="8" y="18" width="84" height="68" rx="20" fill="#FFFFFF" stroke="#171717" stroke-width="4"/>
+      <circle cx="35" cy="50" r="6" fill="#171717"/>
+      <circle cx="65" cy="50" r="6" fill="#171717"/>
+      <path d="M33 70 H67" stroke="#171717" stroke-width="4" stroke-linecap="round"/>
+      <path d="M8 44 H0 M100 44 H92" stroke="#171717" stroke-width="4" stroke-linecap="round"/>
+    </g>
+
+    <!-- Reusable Git branch icon -->
+    <g id="git-mark">
+      <circle cx="12" cy="12" r="8" fill="#FFFFFF" stroke="#171717" stroke-width="4"/>
+      <circle cx="12" cy="72" r="8" fill="#FFFFFF" stroke="#171717" stroke-width="4"/>
+      <circle cx="62" cy="42" r="8" fill="#FFFFFF" stroke="#171717" stroke-width="4"/>
+      <path d="M12 20 V64 M20 28 C43 28 36 42 54 42" fill="none" stroke="#171717" stroke-width="4" stroke-linecap="round"/>
+    </g>
+  </defs>
+
+  <rect width="1600" height="900" fill="#FFFFFF"/>
+  <line x1="800" y1="54" x2="800" y2="846" stroke="#D9D9D9" stroke-width="2"/>
+
+  <text x="400" y="76" text-anchor="middle" class="sans heading">SHARED ACCESS</text>
+  <text x="1200" y="76" text-anchor="middle" class="sans heading">ISOLATED ACCESS</text>
+
+  <!-- LEFT: one repository shared by every agent -->
+  <rect x="110" y="130" width="580" height="380" rx="32" fill="#F7F7F7" stroke="#171717" stroke-width="4" filter="url(#shadow)"/>
+  <use href="#git-mark" x="369" y="165"/>
+  <line x1="145" y1="266" x2="655" y2="266" stroke="#D0D0D0" stroke-width="2"/>
+
+  <use href="#folder" x="170" y="315"/>
+  <use href="#folder" x="330" y="315"/>
+  <use href="#folder" x="490" y="315"/>
+
+  <circle cx="400" cy="574" r="8" fill="#171717"/>
+  <path d="M220 688 C220 626 310 595 392 576" fill="none" stroke="#171717" stroke-width="4" stroke-linecap="round"/>
+  <path d="M400 688 V582" fill="none" stroke="#171717" stroke-width="4" stroke-linecap="round"/>
+  <path d="M580 688 C580 626 490 595 408 576" fill="none" stroke="#171717" stroke-width="4" stroke-linecap="round"/>
+  <path d="M400 566 V520" fill="none" stroke="#171717" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)"/>
+
+  <use href="#agent" x="170" y="700"/>
+  <use href="#agent" x="350" y="700"/>
+  <use href="#agent" x="530" y="700"/>
+
+  <!-- RIGHT: one folder per agent -->
+  <rect x="910" y="130" width="580" height="380" rx="32" fill="#F7F7F7" stroke="#171717" stroke-width="4" filter="url(#shadow)"/>
+  <use href="#git-mark" x="1169" y="165"/>
+  <line x1="945" y1="266" x2="1455" y2="266" stroke="#D0D0D0" stroke-width="2"/>
+
+  <use href="#folder" x="970" y="315"/>
+  <use href="#folder" x="1130" y="315"/>
+  <use href="#folder" x="1290" y="315"/>
+
+  <path d="M1020 688 V443" fill="none" stroke="#171717" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)"/>
+  <path d="M1200 688 V443" fill="none" stroke="#171717" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)"/>
+  <path d="M1380 688 V443" fill="none" stroke="#171717" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)"/>
+
+  <use href="#agent" x="970" y="700"/>
+  <use href="#agent" x="1150" y="700"/>
+  <use href="#agent" x="1330" y="700"/>
+</svg>
