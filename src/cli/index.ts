@@ -1,11 +1,12 @@
+#!/usr/bin/env node
+
 import { startServer } from '../server/http.js';
 import { TOOLS } from '../core/tools-table.js';
 import { loadConfig } from '../config/load.js';
 import { runPerimeterCommand } from './perimeter.js';
 import { runBranchesCommand } from './branches.js';
 import { runReposCommand } from './repos.js';
-
-const VERSION = '0.0.1';
+import { VERSION } from '../version.js';
 
 const HELP = `
 git-blinder v${VERSION}

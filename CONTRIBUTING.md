@@ -83,7 +83,7 @@ npm run test:features -- features/cli/03_perimeter_mcp.feature
 Run the CLI from source:
 
 ```bash
-npx tsx src/cli/index.ts --help
+npm run dev -- --help
 ```
 
 ## Spec-driven workflow
@@ -265,6 +265,53 @@ Before requesting review, check that:
 
 In the pull request, explain the behavior change, its security impact, and how
 it was verified.
+
+## npm release process
+
+Package releases are maintainer-only. Both the npm package and the canonical
+repository are named `git-blinder`.
+
+Before publishing:
+
+1. Start from a clean checkout of the release commit.
+2. Update the version with `npm version` and review both `package.json` and
+   `package-lock.json`.
+3. Run `npm run release:check` and inspect the file list printed by
+   `npm pack --dry-run`.
+4. Run `npm pack --pack-destination <temporary-directory>`, install that
+   tarball in a temporary prefix, and exercise `git-blinder --version`,
+   `git-blinder --help`, and `git-blinder tools`.
+5. Push the release commit, then publish a GitHub Release whose tag is exactly
+   `v<package version>`. The `publish.yml` workflow performs the npm publish.
+
+Never place an npm token in the repository, `.npmrc`, examples, or workflow
+files. Releases use npm trusted publishing from a GitHub-hosted Actions runner.
+The workflow has `id-token: write`, and `repository.url` exactly matches the
+canonical GitHub repository.
+
+After the first interactive publication, configure the package's trusted
+publisher on npmjs.com with these exact values:
+
+- provider: GitHub Actions
+- organization or user: `Math1987`
+- repository: `git-blinder`
+- workflow filename: `publish.yml`
+- allowed action: `npm publish`
+
+After verifying the first OIDC release, disable token-based package publishing
+and revoke any npm automation token that is no longer needed.
+
+Until that workflow is configured, a maintainer can perform the first release
+interactively with an npm account protected by two-factor authentication:
+
+```bash
+npm whoami
+npm publish --access public
+```
+
+Published name/version pairs cannot be reused. Do not publish a test version
+under `latest`; use a prerelease version and an explicit tag when validation on
+the public registry is necessary.
 
 ## Reporting security issues
 

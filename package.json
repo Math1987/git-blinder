@@ -1,13 +1,53 @@
 {
-  "name": "git-blinder-mcp",
-  "version": "0.0.1",
-  "description": "Blinders for GitHub agents — one MCP, many perimeters.",
+  "name": "git-blinder",
+  "version": "0.1.0",
+  "description": "A local MCP gateway that gives each coding agent an enforced GitHub perimeter.",
   "type": "module",
   "bin": {
-    "git-blinder": "./bin/git-blinder"
+    "git-blinder": "./dist/cli/index.js"
+  },
+  "files": [
+    "dist",
+    "config.example.yaml",
+    "SPEC.md",
+    "CLI-SPEC.md",
+    "docs/assets/gitblinder-logo.png",
+    "docs/assets/gitblinder-hero.jpg",
+    "docs/assets/gitblinder-how-it-works.svg"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "mcp",
+    "github",
+    "coding-agents",
+    "ai-agents",
+    "least-privilege",
+    "spec-driven-development",
+    "cli"
+  ],
+  "homepage": "https://github.com/Math1987/git-blinder#readme",
+  "bugs": {
+    "url": "https://github.com/Math1987/git-blinder/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Math1987/git-blinder.git"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "dev": "tsx src/cli/index.ts",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && tsc --declaration false --sourceMap false",
+    "typecheck": "tsc --noEmit",
+    "verify": "npm run typecheck && npm test && npm run test:features",
+    "release:check": "npm run verify && npm pack --dry-run",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run verify",
     "test": "vitest run",
     "test:e2e": "vitest run test/e2e",
     "test:core": "vitest run test/core",

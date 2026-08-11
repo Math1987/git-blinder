@@ -1,7 +1,6 @@
 import { Octokit } from '@octokit/rest';
 import type { Upstream } from './types.js';
 import { createToolHandlers, toolSchemas } from '../core/tool-handlers.js';
-import { z } from 'zod/v4';
 
 export interface GitHubIdentity {
   login: string;
@@ -32,7 +31,7 @@ export async function createOctokitUpstream(token: string): Promise<{ upstream: 
     async call(tool: string, args: Record<string, unknown>) {
       const schema = toolSchemas[tool as keyof typeof toolSchemas];
       if (!schema) throw new Error(`Unknown tool: ${tool}`);
-      const validated = z.coerce(schema).parse(args);
+      const validated = schema.parse(args);
       const handler = handlers[tool as keyof typeof handlers];
       return handler(validated as any);
     },

@@ -24,6 +24,7 @@ import {
   ReservedPerimeterIdError,
   PerimeterRegistry,
 } from './perimeter-registry.js';
+import { VERSION } from '../version.js';
 
 export interface ServerHandle {
   server: Server;
@@ -36,7 +37,7 @@ export interface ServerHandle {
 }
 
 function buildRootMcpServer(upstream: Upstream): McpServer {
-  const server = new McpServer({ name: 'git-blinder-mcp', version: '0.0.1' });
+  const server = new McpServer({ name: 'git-blinder-mcp', version: VERSION });
   const handlers = createToolHandlers(upstream.octokit);
 
   for (const tool of TOOLS) {
@@ -51,25 +52,27 @@ function buildRootMcpServer(upstream: Upstream): McpServer {
   return server;
 }
 
-function perimeterToolSchema(name: string) {
-  const schema = toolSchemas[name as keyof typeof toolSchemas];
+function perimeterToolSchema(name: keyof typeof toolSchemas) {
   // Hide connection-bound fields from perimeter agents.
-  if (name === 'get_tree' || name === 'get_files') {
-    return schema.omit({ owner: true, repo: true, ref: true });
+  if (name === 'get_tree') {
+    return toolSchemas.get_tree.omit({ owner: true, repo: true, ref: true });
+  }
+  if (name === 'get_files') {
+    return toolSchemas.get_files.omit({ owner: true, repo: true, ref: true });
   }
   if (name === 'get_file') {
-    return schema.omit({ owner: true, repo: true, ref: true });
+    return toolSchemas.get_file.omit({ owner: true, repo: true, ref: true });
   }
   if (name === 'push_files') {
-    return schema.omit({ owner: true, repo: true, branch: true });
+    return toolSchemas.push_files.omit({ owner: true, repo: true, branch: true });
   }
   if (name === 'list_commits') {
-    return schema.omit({ owner: true, repo: true, sha: true, path: true });
+    return toolSchemas.list_commits.omit({ owner: true, repo: true, sha: true, path: true });
   }
   if (name === 'get_commit') {
-    return schema.omit({ owner: true, repo: true });
+    return toolSchemas.get_commit.omit({ owner: true, repo: true });
   }
-  return schema;
+  return toolSchemas[name];
 }
 
 function buildPerimeterMcpServer(
@@ -79,7 +82,7 @@ function buildPerimeterMcpServer(
 ): McpServer {
   const server = new McpServer({
     name: `git-blinder-mcp/${perimeter.id}`,
-    version: '0.0.1',
+    version: VERSION,
   });
   const scopedHandlers = createScopedHandlers(upstream.octokit, perimeter, boundBranch);
 
@@ -88,7 +91,7 @@ function buildPerimeterMcpServer(
   );
 
   for (const tool of visibleTools) {
-    const schema = perimeterToolSchema(tool.name);
+    const schema = perimeterToolSchema(tool.name as keyof typeof toolSchemas);
     const handler = scopedHandlers[tool.name as keyof typeof scopedHandlers];
     if (!handler) continue;
     server.registerTool(tool.name, {

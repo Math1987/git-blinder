@@ -106,7 +106,13 @@ export function createScopedHandlers(
       if (verdict.kind === 'invisible') return text('Not found');
       if (verdict.kind === 'deny') return text(`Error: ${verdict.reason}`);
 
-      return rawHandlers.push_files(callArgs as z.infer<typeof toolSchemas.push_files>);
+      return rawHandlers.push_files({
+        owner: perimeter.owner,
+        repo: perimeter.repoName,
+        branch: boundBranch,
+        message: args.message,
+        files: args.files,
+      });
     },
 
     async list_commits(args: z.infer<typeof toolSchemas.list_commits>) {

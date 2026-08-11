@@ -214,10 +214,26 @@ non-overlapping write globs that follow the boundaries of your system.
 Use a dedicated, least-privilege token. The token remains the maximum authority
 of the GitBlinder process; perimeters can only narrow it.
 
+### Install from npm
+
+Install the compiled CLI globally:
+
+```bash
+npm install --global git-blinder
+git-blinder --version
+```
+
+Or try it without a global install:
+
+```bash
+npx --yes git-blinder@latest --help
+```
+
 ### Install from source
 
 ```bash
 npm install
+npm run build
 npm link
 ```
 
@@ -225,7 +241,8 @@ Start the local gateway. The token stays in the operator process and is never
 passed to an agent:
 
 ```bash
-GITHUB_TOKEN=github_pat_xxxxx git-blinder serve
+export GITHUB_TOKEN=github_pat_xxxxx
+git-blinder serve
 ```
 
 ```text
@@ -236,6 +253,9 @@ git-blinder is running on http://127.0.0.1:7400
 In another terminal, inspect what the token can access and create a perimeter:
 
 ```bash
+# Operator commands authenticate with the same token as the local gateway.
+export GITHUB_TOKEN=github_pat_xxxxx
+
 git-blinder repos list
 git-blinder branches list --repo YOUR_GITHUB_USER/YOUR_REPO
 

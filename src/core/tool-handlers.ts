@@ -11,43 +11,43 @@ const fileChange = z.object({
 
 export const toolSchemas = {
   get_tree: z.object({
-    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
-    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
+    owner: z.string().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     ref: z.string().optional().describe('Branch, tag, or commit SHA (defaults to default branch)'),
   }),
 
   get_file: z.object({
-    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
-    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
+    owner: z.string().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     path: z.string().describe('File path within the repository'),
     ref: z.string().optional().describe('Branch, tag, or commit SHA (defaults to default branch)'),
   }),
 
   get_files: z.object({
-    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
-    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
+    owner: z.string().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     ref: z.string().optional().describe('Branch, tag, or commit SHA (defaults to default branch)'),
     paths: z.array(z.string()).optional().describe('File paths to retrieve. If omitted, all files are returned.'),
   }),
 
   push_files: z.object({
-    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
-    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
+    owner: z.string().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     branch: z.string().describe('Target branch name'),
     message: z.string().describe('Commit message'),
     files: z.array(fileChange).min(1).describe('Files to create or update'),
   }),
 
   list_branches: z.object({
-    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
-    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
+    owner: z.string().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     per_page: z.number().optional().default(30).describe('Results per page (max 100)'),
     page: z.number().optional().default(1).describe('Page number'),
   }),
 
   list_commits: z.object({
-    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
-    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
+    owner: z.string().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     sha: z.string().optional().describe('Branch name or commit SHA to list commits from'),
     path: z.string().optional().describe('Only commits touching this file path'),
     per_page: z.number().optional().default(30).describe('Results per page (max 100)'),
@@ -55,14 +55,14 @@ export const toolSchemas = {
   }),
 
   get_commit: z.object({
-    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
-    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
+    owner: z.string().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     sha: z.string().describe('Commit SHA to inspect'),
   }),
 
   compare: z.object({
-    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
-    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
+    owner: z.string().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
     base: z.string().describe('Base branch or commit SHA'),
     head: z.string().describe('Head branch or commit SHA'),
   }),
@@ -78,7 +78,7 @@ function json(value: unknown) {
 
 export function createToolHandlers(octokit: Octokit) {
   return {
-    async get_tree(args: z.infer<typeof toolSchemas.get_tree>) {
+    async get_tree(args: z.input<typeof toolSchemas.get_tree>) {
       const ref = args.ref ?? 'HEAD';
 
       const refRes = await octokit.rest.git.getRef({
@@ -124,7 +124,7 @@ export function createToolHandlers(octokit: Octokit) {
       });
     },
 
-    async get_file(args: z.infer<typeof toolSchemas.get_file>) {
+    async get_file(args: z.input<typeof toolSchemas.get_file>) {
       try {
         const res = await octokit.rest.repos.getContent({
           owner: args.owner,
@@ -156,7 +156,7 @@ export function createToolHandlers(octokit: Octokit) {
       }
     },
 
-    async get_files(args: z.infer<typeof toolSchemas.get_files>) {
+    async get_files(args: z.input<typeof toolSchemas.get_files>) {
       const ref = args.ref ?? 'HEAD';
       const filterPaths = args.paths ? new Set(args.paths) : null;
 
@@ -231,7 +231,7 @@ export function createToolHandlers(octokit: Octokit) {
       return json(result);
     },
 
-    async push_files(args: z.infer<typeof toolSchemas.push_files>) {
+    async push_files(args: z.input<typeof toolSchemas.push_files>) {
       const refPath = `heads/${args.branch}`;
       const refRes = await octokit.rest.git.getRef({
         owner: args.owner,
@@ -295,7 +295,7 @@ export function createToolHandlers(octokit: Octokit) {
       });
     },
 
-    async list_branches(args: z.infer<typeof toolSchemas.list_branches>) {
+    async list_branches(args: z.input<typeof toolSchemas.list_branches>) {
       const res = await octokit.rest.repos.listBranches({
         owner: args.owner,
         repo: args.repo,
@@ -312,7 +312,7 @@ export function createToolHandlers(octokit: Octokit) {
       return json({ total: branches.length, branches });
     },
 
-    async list_commits(args: z.infer<typeof toolSchemas.list_commits>) {
+    async list_commits(args: z.input<typeof toolSchemas.list_commits>) {
       const res = await octokit.rest.repos.listCommits({
         owner: args.owner,
         repo: args.repo,
@@ -332,7 +332,7 @@ export function createToolHandlers(octokit: Octokit) {
       return json({ total: commits.length, commits });
     },
 
-    async get_commit(args: z.infer<typeof toolSchemas.get_commit>) {
+    async get_commit(args: z.input<typeof toolSchemas.get_commit>) {
       try {
         const res = await octokit.rest.repos.getCommit({
           owner: args.owner,
@@ -361,7 +361,7 @@ export function createToolHandlers(octokit: Octokit) {
       }
     },
 
-    async compare(args: z.infer<typeof toolSchemas.compare>) {
+    async compare(args: z.input<typeof toolSchemas.compare>) {
       const res = await octokit.rest.repos.compareCommits({
         owner: args.owner,
         repo: args.repo,

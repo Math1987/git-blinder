@@ -475,11 +475,12 @@ Contrats exécutables : `features/cli/*.feature`, `features/support/01_api_perim
 
 ## Annexe — Nom
 
-**git-blinder-mcp** : des *blinders* (œillères) pour un agent GitHub via MCP.
+**GitBlinder** : des *blinders* (œillères) pour un agent GitHub via MCP.
 
 | Usage | Nom |
 |---|---|
-| Projet / package | `git-blinder-mcp` |
-| CLI | `git-blinder` |
+| Projet | `GitBlinder` |
+| Repository | `git-blinder-mcp` |
+| Package npm / CLI | `git-blinder` |
 
 Accroche : *Blinders for GitHub agents — one MCP, many perimeters.*
