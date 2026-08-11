@@ -6,7 +6,8 @@
 
 <p align="center">
   <strong>Give each coding agent only the part of GitHub it is responsible for.</strong><br>
-  A local MCP gateway for task-scoped tools, paths, writes, and Git visibility.
+  A local MCP gateway that binds one agent connection to one repository,
+  one branch, and one enforced responsibility.
 </p>
 
 <p align="center"><em>Early alpha · local-first · open source</em></p>
@@ -17,10 +18,12 @@
 
 GitBlinder keeps your GitHub token outside the agent and exposes a separate,
 enforced MCP perimeter for each responsibility. An agent connected to one
-perimeter can only discover the repository, tools, paths, and branches that
-belong to its job.
+perimeter receives only its allowed tools and path-filtered content. The
+repository and branch are fixed by the connection itself, not chosen by the
+agent or supplied in tool arguments.
 
-Out-of-scope reads look absent. Out-of-scope writes never reach GitHub.
+Out-of-scope reads look absent. Out-of-scope writes never reach GitHub. Branch
+discovery and branch switching are kept outside the agent surface.
 
 ## Why I built this
 
@@ -54,7 +57,7 @@ perimeters should make it possible to:
 
 | Goal | Mechanism |
 |---|---|
-| Preserve focus | Keep irrelevant files, branches, and tools out of the agent's context |
+| Preserve focus | Fix the repository and branch at connection time, then hide irrelevant files and tools |
 | Prevent collisions | Give concurrent agents non-overlapping write perimeters |
 | Protect test integrity | Let an implementer read tests without being able to rewrite them |
 | Build specialization | Keep one agent inside one stable domain of the codebase |
@@ -82,14 +85,14 @@ The corresponding perimeters can be declared in YAML:
 perimeters:
   spec-reviewer:
     repo: Math1987/gitblinder-sdd-lab
-    tools: [get_tree, get_file, get_files]
+    tools: [get_tree, get_file, get_files, list_commits, get_commit]
     read:
       - "specs/**"
     write: []
 
   test-author:
     repo: Math1987/gitblinder-sdd-lab
-    tools: [get_tree, get_file, get_files, push_files]
+    tools: [get_tree, get_file, get_files, push_files, list_commits, get_commit]
     read:
       - "specs/**"
       - "test/**"
@@ -99,7 +102,7 @@ perimeters:
 
   implementer:
     repo: Math1987/gitblinder-sdd-lab
-    tools: [get_tree, get_file, get_files, push_files]
+    tools: [get_tree, get_file, get_files, push_files, list_commits, get_commit]
     read:
       - "specs/**"
       - "test/**"
@@ -109,7 +112,8 @@ perimeters:
       - "src/**"
 ```
 
-This creates three distinct MCP views:
+At startup, each perimeter is bound to the repository's configured default
+branch (`main` when omitted). This creates three distinct MCP views:
 
 ```text
 http://127.0.0.1:7400/mcp/spec-reviewer
@@ -119,16 +123,22 @@ http://127.0.0.1:7400/mcp/implementer
 
 The test author cannot inspect the implementation. The implementer can read
 the fixed tests but cannot weaken them. With non-overlapping write globs, the
-two writing agents cannot overwrite one another.
+two writing agents cannot overwrite one another. If an agent needs a feature
+branch, the operator allowlists it and the orchestrator connects the agent to
+`/mcp/<perimeter>/<branch>`.
 
 ## How a perimeter works
 
 ```text
-                         ┌─ /mcp/spec-reviewer ─ specs/** (read-only)
-GitHub token ─ GitBlinder├─ /mcp/test-author ─── specs/** + test/**
-                         └─ /mcp/implementer ─── specs/** + test/** + src/**
-                                      │
-                                      └──────────────► GitHub
+GitHub token ─► GitBlinder
+                  ├─ /mcp/spec-reviewer
+                  │    └─ repo fixed · main fixed · specs/** read-only
+                  ├─ /mcp/test-author/test-contract
+                  │    └─ repo fixed · test-contract fixed · test/** writable
+                  └─ /mcp/implementer/feature-parser
+                       └─ repo fixed · feature-parser fixed · src/** writable
+                                                        │
+                                                        └─► GitHub
 ```
 
 One local GitBlinder process owns the credential. Each named MCP endpoint is
@@ -137,12 +147,14 @@ bound to one perimeter and revalidates every call before it reaches GitHub.
 A perimeter controls:
 
 - **repository** — the agent cannot redirect a call to another repository;
+- **bound branch** — `/mcp/<id>` fixes the repository default branch, while
+  `/mcp/<id>/<branch>` fixes an operator-allowlisted branch;
 - **tools** — tools outside its allowlist do not appear in `tools/list`;
 - **read paths** — trees, files, and results are filtered through `read` globs;
 - **write paths** — every path in a mutation must match `write`, or the entire
   mutation is rejected;
-- **Git visibility** — the default branch remains an anchor; other branches are
-  visible only when their changes intersect the readable perimeter.
+- **commit history** — commit lists use prefixes derived from `read`, and commit
+  details expose only readable files plus an opaque omitted count.
 
 `read` and `write` are independent. Reading a file does not imply permission to
 change it, and writing a path does not automatically reveal its current
@@ -165,8 +177,24 @@ outside the write perimeter, nothing is forwarded to GitHub.
 
 ### One connection, one responsibility
 
-An agent does not select or switch its perimeter during a tool call. Its MCP
-URL establishes the binding.
+An agent does not select or switch its repository, perimeter, or branch during
+a tool call. Its MCP URL establishes the binding, and GitBlinder removes the
+bound `owner`, `repo`, `ref`, and `branch` fields from the relevant agent tool
+schemas.
+
+### The operator owns branches
+
+New perimeters allow only the repository's default branch. The operator may
+discover GitHub branches and add an existing branch to a perimeter. The agent
+never receives `list_branches` or `compare`, even if either tool is mistakenly
+included in the perimeter's tool grant.
+
+### Opaque history filtering
+
+`list_commits` is restricted to static path prefixes derived from `read` globs.
+`get_commit` filters its changed files through the full read perimeter. A mixed
+commit reports `omitted_count` without naming hidden paths; a purely
+out-of-scope commit looks absent.
 
 ### Explicit ownership
 
@@ -189,13 +217,13 @@ of the GitBlinder process; perimeters can only narrow it.
 ```bash
 npm install
 npm link
-cp config.example.yaml config.yaml
 ```
 
-Edit `config.yaml`, then start the local gateway:
+Start the local gateway. The token stays in the operator process and is never
+passed to an agent:
 
 ```bash
-GITHUB_TOKEN=github_pat_xxxxx git-blinder serve --config config.yaml
+GITHUB_TOKEN=github_pat_xxxxx git-blinder serve
 ```
 
 ```text
@@ -203,12 +231,42 @@ Authenticated as your-github-user
 git-blinder is running on http://127.0.0.1:7400
 ```
 
+In another terminal, inspect what the token can access and create a perimeter:
+
+```bash
+git-blinder repos list
+git-blinder branches list --repo YOUR_GITHUB_USER/YOUR_REPO
+
+git-blinder perimeter create implementer \
+  --repo YOUR_GITHUB_USER/YOUR_REPO \
+  --read 'specs/**' \
+  --write 'src/**' \
+  --tools get_tree,get_file,get_files,push_files,list_commits,get_commit
+
+git-blinder perimeter show implementer
+git-blinder perimeter branch list implementer
+```
+
+A newly created perimeter permits only the repository's default branch. To use
+another branch, create it on GitHub first, then explicitly add it:
+
+```bash
+git-blinder perimeter branch add implementer feature-parser
+```
+
+The orchestrator chooses the branch by choosing the MCP URL:
+
+| MCP URL | Bound branch |
+|---|---|
+| `/mcp/implementer` | Repository default branch |
+| `/mcp/implementer/feature-parser` | Allowlisted `feature-parser` branch |
+
 Connect an agent to a **scoped endpoint**, never the unfiltered root endpoint:
 
 ```bash
 claude mcp add git-blinder-implementer \
   --transport streamable-http \
-  http://127.0.0.1:7400/mcp/implementer
+  http://127.0.0.1:7400/mcp/implementer/feature-parser
 ```
 
 Cursor configuration:
@@ -217,28 +275,55 @@ Cursor configuration:
 {
   "mcpServers": {
     "git-blinder-implementer": {
-      "url": "http://127.0.0.1:7400/mcp/implementer"
+      "url": "http://127.0.0.1:7400/mcp/implementer/feature-parser"
     }
   }
 }
 ```
 
 > **Alpha warning:** `/mcp` currently exposes the unfiltered tool surface for
-> operator and development use. Agents should connect only to `/mcp/<id>`.
+> operator and development use. Agents should connect only to
+> `/mcp/<id>` or `/mcp/<id>/<branch>`.
 
-Perimeters can also be managed while the server is running:
+The operator can inspect the same filtered history without giving the agent a
+branch-discovery tool:
 
 ```bash
-git-blinder perimeter create infra \
-  --repo acme/platform \
-  --read 'infra/**' \
-  --write 'infra/aws/**' \
-  --tools get_tree,get_file,get_files,push_files,list_branches
+git-blinder perimeter commits list implementer --branch feature-parser
+git-blinder perimeter commits show implementer COMMIT_SHA --branch feature-parser
 
 git-blinder perimeter list
-git-blinder perimeter show infra
-git-blinder perimeter delete infra
+git-blinder perimeter delete implementer
 ```
+
+To preload stable perimeters at startup, copy and edit the YAML example:
+
+```bash
+cp config.example.yaml config.yaml
+GITHUB_TOKEN=github_pat_xxxxx git-blinder serve --config config.yaml
+```
+
+Runtime changes currently live in memory. Put long-lived perimeter definitions
+in YAML until registry persistence is implemented.
+
+## Tool surface
+
+The root endpoint contains the complete operator/debug catalogue. A perimeter
+endpoint intersects its optional tool grant with the safe agent catalogue:
+
+| Tool | Root `/mcp` | Perimeter endpoint |
+|---|---:|---:|
+| `get_tree` | yes | yes, path-filtered |
+| `get_file` | yes | yes, path-filtered |
+| `get_files` | yes | yes, path-filtered |
+| `push_files` | yes | yes, atomic and write-filtered |
+| `list_commits` | yes | yes, branch-bound and path-filtered |
+| `get_commit` | yes | yes, readable files only |
+| `list_branches` | yes | no |
+| `compare` | yes | no |
+
+If `tools` is omitted from a perimeter, all safe perimeter tools are available.
+If it is present, only the granted safe tools appear in `tools/list`.
 
 ## What works today
 
@@ -246,13 +331,24 @@ GitBlinder is an early alpha under active development. The current
 implementation includes:
 
 - local GitHub token validation and a streamable HTTP MCP server;
-- YAML-defined and runtime-managed perimeters;
-- scoped `/mcp/<id>` and `/mcp/<id>/<branch>` bindings (allowlisted branches);
-- repository binding, optional tool subsets, and path-scoped `read` / `write`;
+- YAML-preloaded and runtime-managed in-memory perimeters;
+- default-branch `/mcp/<id>` bindings and allowlisted
+  `/mcp/<id>/<branch>` bindings;
+- forced repository and branch arguments, optional tool subsets, and
+  path-scoped `read` / `write`;
 - strict path normalization and all-or-nothing writes via `push_files`;
 - operator CLI for repos/branches discovery and perimeter branch allowlists;
-- filtered commit history (`list_commits` via `path=`, `get_commit` + `omitted_count`);
+- filtered commit history (`list_commits` via derived GitHub `path=` prefixes,
+  `get_commit` with filtered files and `omitted_count`);
 - agent perimeter surface without `list_branches` / `compare`.
+
+Current limitations worth knowing:
+
+- runtime perimeter and branch-allowlist changes are not persisted;
+- one process owns one GitHub token, and each perimeter targets one repository;
+- `list_commits` returns an empty list when no static prefix can be derived
+  from a read glob such as `**` or `*.md`;
+- the unfiltered root MCP endpoint remains enabled for operator/debug use.
 
 See [`SPEC.md`](SPEC.md) for the model, [`CLI-SPEC.md`](CLI-SPEC.md) for the
 CLI, and [`features/cli/`](features/cli/) for executable contracts.
@@ -262,7 +358,7 @@ CLI, and [`features/cli/`](features/cli/) for executable contracts.
 GitBlinder is a GitHub capability gateway, not an operating-system sandbox.
 Its guarantees assume that an agent:
 
-- reaches GitHub only through its scoped `/mcp/<id>` endpoint;
+- reaches GitHub only through its scoped `/mcp/<id>[/<branch>]` endpoint;
 - cannot read the GitHub token from the environment or process;
 - does not also receive an unrestricted local clone, shell, or alternative
   GitHub credential that bypasses the gateway.
@@ -279,7 +375,7 @@ npx tsx src/cli/index.ts serve --config config.yaml
 # Unit, integration, and E2E tests
 npm test
 
-# Behavioral contracts
+# Behavioral contracts (includes scenarios still marked @wip)
 npm run test:features
 
 # One feature file
@@ -287,7 +383,11 @@ npm run test:features -- features/cli/03_perimeter_mcp.feature
 ```
 
 The test suite uses a deterministic mock GitHub upstream; no real repository is
-needed for perimeter and filtering tests.
+needed for perimeter and filtering tests. The CLI contracts in
+[`features/cli/`](features/cli/) are wired and executable. The broader
+agent-perception contracts in `features/01_tools.feature` through
+`features/06_concurrency.feature` are still marked `@wip` and currently report
+as pending.
 
 ## Documentation
 

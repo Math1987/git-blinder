@@ -1,5 +1,8 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 
+// Aspirational agent-level steps for features/01–06 (@wip).
+// Wired later; phrases match the final binding + allowlist design.
+
 // ── Background / Setup ──────────────────────────────────────────────
 
 Given(/^perimeter "([^"]*)" grants tools \[([^\]]*)\]$/, function (_name: string, _tools: string) {
@@ -22,11 +25,7 @@ Given(/^a perimeter "([^"]*)" with read \[([^\]]*)\] and write \[([^\]]*)\]$/, f
   return 'pending';
 });
 
-Given('agent {word} is connected to perimeter {string}', function (_agent: string, _perimeter: string) {
-  return 'pending';
-});
-
-Given(/^branch "([^"]*)" has commits \[([^\]]*)\]$/, function (_branch: string, _commits: string) {
+Given('agent {word} is connected to perimeter {string} on branch {string}', function (_agent: string, _perimeter: string, _branch: string) {
   return 'pending';
 });
 
@@ -40,23 +39,23 @@ When('agent {word} calls tool {string}', function (_agent: string, _tool: string
   return 'pending';
 });
 
-When('agent {word} reads {string} on branch {string}', function (_agent: string, _path: string, _branch: string) {
+When('agent {word} reads {string}', function (_agent: string, _path: string) {
   return 'pending';
 });
 
-When('agent {word} writes to {string} on branch {string}', function (_agent: string, _path: string, _branch: string) {
+When('agent {word} reads {string} requesting ref {string}', function (_agent: string, _path: string, _ref: string) {
   return 'pending';
 });
 
-When(/^agent ([A-Z]) pushes files \[([^\]]*)\] on branch "([^"]*)"$/, function (_agent: string, _files: string, _branch: string) {
+When('agent {word} writes to {string}', function (_agent: string, _path: string) {
   return 'pending';
 });
 
-When('agent {word} lists branches', function (_agent: string) {
+When(/^agent ([A-Z]) pushes files \[([^\]]*)\]$/, function (_agent: string, _files: string) {
   return 'pending';
 });
 
-When('agent {word} lists commits on branch {string}', function (_agent: string, _branch: string) {
+When('agent {word} lists commits', function (_agent: string) {
   return 'pending';
 });
 
@@ -64,7 +63,11 @@ When('agent {word} inspects commit {string}', function (_agent: string, _commit:
   return 'pending';
 });
 
-When('agent {word} reads {string} on branch {string} at the same time', function (_agent: string, _path: string, _branch: string) {
+When('agent {word} reads {string} at the same time', function (_agent: string, _path: string) {
+  return 'pending';
+});
+
+When('an orchestrator connects to perimeter {string} on branch {string}', function (_perimeter: string, _branch: string) {
   return 'pending';
 });
 
@@ -90,11 +93,15 @@ Then('the content of {string} is returned', function (_path: string) {
   return 'pending';
 });
 
-Then('the result is not found', function () {
+Then('the content contains {string}', function (_snippet: string) {
   return 'pending';
 });
 
-Then('the error has the same shape as for a truly nonexistent branch', function () {
+Then('the content does not contain {string}', function (_snippet: string) {
+  return 'pending';
+});
+
+Then('the result is not found', function () {
   return 'pending';
 });
 
@@ -110,7 +117,7 @@ Then('the write succeeds', function () {
   return 'pending';
 });
 
-Then('the upstream GitHub received the write', function () {
+Then('the upstream GitHub received the write on branch {string}', function (_branch: string) {
   return 'pending';
 });
 
@@ -118,15 +125,11 @@ Then('the push is rejected with an explicit error', function () {
   return 'pending';
 });
 
-Then('{string} is visible', function (_branch: string) {
-  return 'pending';
-});
-
-Then('{string} is not visible', function (_branch: string) {
-  return 'pending';
-});
-
 Then('commit {string} is not in the list', function (_commit: string) {
+  return 'pending';
+});
+
+Then('commit {string} is in the list', function (_commit: string) {
   return 'pending';
 });
 
@@ -158,6 +161,10 @@ Then('agent {word} receives the content of {string}', function (_agent: string, 
   return 'pending';
 });
 
-Then('agent {word} cannot see {string} on any branch', function (_agent: string, _path: string) {
+Then('agent {word} cannot see {string}', function (_agent: string, _path: string) {
+  return 'pending';
+});
+
+Then('the connection is rejected as not found', function () {
   return 'pending';
 });
