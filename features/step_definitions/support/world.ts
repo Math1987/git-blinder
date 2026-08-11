@@ -1,5 +1,16 @@
 import type { ServerHandle } from '../../../src/server/http.js';
 
+export interface AgentSession {
+  id: string;
+  perimeterId: string;
+  branch: string;
+  mcpPath: string;
+  lastStatus?: number;
+  lastBody?: any;
+  lastRaw?: string;
+  lastText?: string;
+}
+
 export interface World {
   serverHandle?: ServerHandle;
   lastExitCode?: number;
@@ -7,9 +18,14 @@ export interface World {
   lastStderr?: string;
   lastResponse?: { status: number; body: any; raw?: string };
   lastCreateError?: string;
+  agents: Map<string, AgentSession>;
+  lastOrchestratorStatus?: number;
+  lastOrchestratorBody?: any;
 }
 
-export const world: World = {};
+export const world: World = {
+  agents: new Map(),
+};
 
 export function resetWorldTransient(): void {
   world.lastExitCode = undefined;
@@ -17,9 +33,18 @@ export function resetWorldTransient(): void {
   world.lastStderr = undefined;
   world.lastResponse = undefined;
   world.lastCreateError = undefined;
+  world.agents = new Map();
+  world.lastOrchestratorStatus = undefined;
+  world.lastOrchestratorBody = undefined;
 }
 
 export function baseUrl(): string {
   if (!world.serverHandle) throw new Error('Server is not running');
   return `http://127.0.0.1:${world.serverHandle.port}`;
+}
+
+export function getAgent(id: string): AgentSession {
+  const agent = world.agents.get(id);
+  if (!agent) throw new Error(`Agent ${id} is not connected`);
+  return agent;
 }

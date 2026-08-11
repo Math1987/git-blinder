@@ -10,7 +10,6 @@ Feature: Filtered commit history for agents
     And perimeter "infra" reads "infra/**"
     And branch "mixed-work" is allowed on perimeter "infra"
 
-  @wip
   Scenario: Purely out-of-scope commit is absent from the list
     Given agent A is connected to perimeter "infra" on branch "mixed-work"
     When agent A lists commits
@@ -18,27 +17,23 @@ Feature: Filtered commit history for agents
     And commit "c-mixed" is in the list
     And commit "c-infra" is in the list
 
-  @wip
   Scenario: Mixed commit shows only in-scope files
     Given agent A is connected to perimeter "infra" on branch "mixed-work"
     When agent A inspects commit "c-mixed"
     Then the file "infra/aws/a.tf" is listed
     And the file "README.md" is not listed
 
-  @wip
   Scenario: Mixed commit carries an opaque omitted marker
     Given agent A is connected to perimeter "infra" on branch "mixed-work"
     When agent A inspects commit "c-mixed"
     Then the result includes "omitted_count" equal to 1
     And no omitted path name is present in the result
 
-  @wip
   Scenario: Purely out-of-scope commit inspect is not found
     Given agent A is connected to perimeter "infra" on branch "mixed-work"
     When agent A inspects commit "c-pure-out"
     Then the result is not found
 
-  @wip
   Scenario: Counters reflect only the visible commits
     Given agent A is connected to perimeter "infra" on branch "mixed-work"
     When agent A lists commits

@@ -20,18 +20,18 @@ Executable contracts driven by the CLI and in-process server. These track the im
 | `cli/08_commit_history.feature` | filtered `perimeter commits list\|show` |
 | `support/01_api_perimeters.feature` | internal REST `/api/perimeters` |
 
-### Agent contracts (`features/0*.feature`) — aspirational / `@wip`
+### Agent contracts (`features/0*.feature`)
 
-Same final design, phrased from the agent’s point of view. Steps are stubbed pending full agent harness wiring.
+Same design, phrased from the agent’s point of view. Driven by `agent.ts` against the in-process server + mock GitHub.
 
-| File | Contract area |
-|---|---|
-| `01_tools.feature` | tool grants; branch tools never exposed |
-| `02_paths.feature` | path-scoped read / write on bound branch |
-| `03_branches.feature` | URL branch binding; no agent branch discovery |
-| `04_history.feature` | filtered `list_commits` / `get_commit` |
-| `05_writes.feature` | `push_files` enforcement, all-or-nothing |
-| `06_concurrency.feature` | parallel agents, zero cross-leak |
+| File | Contract area | Notes |
+|---|---|---|
+| `01_tools.feature` | tool grants; branch tools never exposed | wired |
+| `02_paths.feature` | path-scoped read / write on bound branch | wired |
+| `03_branches.feature` | URL branch binding; forced ref | wired |
+| `04_history.feature` | filtered `list_commits` / `get_commit` | wired |
+| `05_writes.feature` | `push_files` enforcement | reject paths wired; success `@wip` (mock writes) |
+| `06_concurrency.feature` | parallel agents | connect/read wired; write cross-leak `@wip` |
 
 ## Fixture
 
@@ -40,12 +40,13 @@ All scenarios share the fake repository `acme/platform`. See [`support/world.md`
 ## Running
 
 ```bash
-npm run test:features                 # all features (CLI green, agent @wip pending)
+npm run test:features                 # all non-@wip features
 npm run test:features -- features/cli/
+npm run test:features:wip             # remaining gaps (mock writes, …)
 ```
 
 Tags:
-- `@core` — blocks release when wired
-- `@concurrency` — may run slower; parallel sessions
-- `@wip` — not yet implemented at the agent-harness layer
+- `@core` — blocks release
+- `@concurrency` — parallel sessions
+- `@wip` — excluded from default run (needs mock git writes, etc.)
 - `@support` — internal API harness

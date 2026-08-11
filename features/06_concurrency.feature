@@ -8,13 +8,11 @@ Feature: Concurrent agents on the same process
     And perimeter "infra" reads "infra/**" and writes "infra/aws/**"
     And perimeter "landing" reads "apps/landing/**" and writes "apps/landing/**"
 
-  @wip
   Scenario: Both agents connected at the same time
     Given agent A is connected to perimeter "infra" on branch "main"
     And agent B is connected to perimeter "landing" on branch "main"
     Then both connections are active simultaneously
 
-  @wip
   Scenario: Parallel reads return each agent's own content
     Given agent A is connected to perimeter "infra" on branch "main"
     And agent B is connected to perimeter "landing" on branch "main"

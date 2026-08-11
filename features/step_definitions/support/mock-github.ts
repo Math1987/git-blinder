@@ -14,6 +14,7 @@ import {
 let mockServer: Server | null = null;
 let mockPort = 0;
 let fixtureEnabled = false;
+let upstreamCalls: Array<{ method: string; pathname: string }> = [];
 
 export function getMockGitHubUrl(): string {
   return `http://127.0.0.1:${mockPort}`;
@@ -25,6 +26,18 @@ export function enableStandardFixture(): void {
 
 export function disableStandardFixture(): void {
   fixtureEnabled = false;
+}
+
+export function resetUpstreamCalls(): void {
+  upstreamCalls = [];
+}
+
+export function getUpstreamCalls(): Array<{ method: string; pathname: string }> {
+  return [...upstreamCalls];
+}
+
+export function upstreamCallCount(): number {
+  return upstreamCalls.length;
 }
 
 function send(res: ServerResponse, status: number, body: unknown, extraHeaders: Record<string, string> = {}): void {
@@ -164,11 +177,14 @@ function handleFixture(pathname: string, searchParams: URLSearchParams, res: Ser
 }
 export async function startMockGitHub(): Promise<void> {
   if (mockServer) return;
+  resetUpstreamCalls();
 
   mockServer = createServer((req: IncomingMessage, res: ServerResponse) => {
     const { pathname, searchParams } = parseUrl(req.url ?? '/');
+    const method = req.method ?? 'GET';
 
-    if (pathname === '/user' && req.method === 'GET') {
+    // Auth probe is not counted as a repo upstream call for spy assertions.
+    if (pathname === '/user' && method === 'GET') {
       send(res, 200, {
         login: 'test-user',
         name: 'Test User',
@@ -177,7 +193,9 @@ export async function startMockGitHub(): Promise<void> {
       return;
     }
 
-    if (fixtureEnabled && req.method === 'GET' && pathname === '/user/repos') {
+    upstreamCalls.push({ method, pathname });
+
+    if (fixtureEnabled && method === 'GET' && pathname === '/user/repos') {
       send(res, 200, FIXTURE_REPOS.map((r) => ({
         name: r.name,
         full_name: r.full_name,
@@ -188,7 +206,7 @@ export async function startMockGitHub(): Promise<void> {
       return;
     }
 
-    if (fixtureEnabled && req.method === 'GET' && handleFixture(pathname, searchParams, res)) {
+    if (fixtureEnabled && method === 'GET' && handleFixture(pathname, searchParams, res)) {
       return;
     }
 
@@ -210,4 +228,5 @@ export async function stopMockGitHub(): Promise<void> {
   mockServer = null;
   mockPort = 0;
   fixtureEnabled = false;
+  resetUpstreamCalls();
 }

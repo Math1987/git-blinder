@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createAppServer } from '../../src/server/http.js';
-import { startMockGitHub, stopMockGitHub, getMockGitHubUrl, enableStandardFixture } from './support/mock-github.js';
+import { startMockGitHub, stopMockGitHub, getMockGitHubUrl, enableStandardFixture, resetUpstreamCalls } from './support/mock-github.js';
 import { world, resetWorldTransient, baseUrl } from './support/world.js';
 
 function parseSSE(text: string): unknown {
@@ -19,6 +19,7 @@ Before(async function () {
   resetWorldTransient();
   await startMockGitHub();
   enableStandardFixture();
+  resetUpstreamCalls();
 });
 
 After(async function () {
