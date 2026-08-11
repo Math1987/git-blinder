@@ -68,6 +68,8 @@ These are hypotheses to measure, not benchmark claims. The companion
 provides a small, reproducible workload for comparing prompt-only roles with
 enforced ones.
 
+![Without GitBlinder every agent shares the full repository; with GitBlinder each agent is isolated to one folder](docs/assets/gitblinder-how-it-works.svg)
+
 ## A concrete SDD workflow
 
 Imagine one repository with a specification, its tests, and its implementation:
@@ -261,7 +263,7 @@ The orchestrator chooses the branch by choosing the MCP URL:
 | `/mcp/implementer` | Repository default branch |
 | `/mcp/implementer/feature-parser` | Allowlisted `feature-parser` branch |
 
-Connect an agent to a **scoped endpoint**, never the unfiltered root endpoint:
+Connect an agent to a **scoped endpoint**, never `/mcp/root`:
 
 ```bash
 claude mcp add git-blinder-implementer \
@@ -281,9 +283,10 @@ Cursor configuration:
 }
 ```
 
-> **Alpha warning:** `/mcp` currently exposes the unfiltered tool surface for
-> operator and development use. Agents should connect only to
-> `/mcp/<id>` or `/mcp/<id>/<branch>`.
+> **Ops note:** unfiltered tools live at `/mcp/root` (not for agents).
+> `/mcp` is health-only. `/api/*` requires `Authorization: Bearer` with the
+> same token used for `serve`. Agents connect only to `/mcp/<id>` or
+> `/mcp/<id>/<branch>`.
 
 The operator can inspect the same filtered history without giving the agent a
 branch-discovery tool:
@@ -308,10 +311,11 @@ in YAML until registry persistence is implemented.
 
 ## Tool surface
 
-The root endpoint contains the complete operator/debug catalogue. A perimeter
-endpoint intersects its optional tool grant with the safe agent catalogue:
+`/mcp/root` contains the complete operator/debug catalogue. A perimeter
+endpoint intersects its optional tool grant with the safe agent catalogue.
+`POST /mcp` does not expose tools (405).
 
-| Tool | Root `/mcp` | Perimeter endpoint |
+| Tool | Ops `/mcp/root` | Perimeter endpoint |
 |---|---:|---:|
 | `get_tree` | yes | yes, path-filtered |
 | `get_file` | yes | yes, path-filtered |
@@ -331,6 +335,7 @@ GitBlinder is an early alpha under active development. The current
 implementation includes:
 
 - local GitHub token validation and a streamable HTTP MCP server;
+- ops unfiltered MCP at `/mcp/root` ; health-only `/mcp` ; Bearer on `/api/*`;
 - YAML-preloaded and runtime-managed in-memory perimeters;
 - default-branch `/mcp/<id>` bindings and allowlisted
   `/mcp/<id>/<branch>` bindings;
@@ -348,7 +353,9 @@ Current limitations worth knowing:
 - one process owns one GitHub token, and each perimeter targets one repository;
 - `list_commits` returns an empty list when no static prefix can be derived
   from a read glob such as `**` or `*.md`;
-- the unfiltered root MCP endpoint remains enabled for operator/debug use.
+- `/mcp/root` remains available for operator/debug use (not for agents);
+- `/api/*` is protected by the ops Bearer token, but perimeter MCP URLs are
+  still capability-by-path (guessable ids) in this version.
 
 See [`SPEC.md`](SPEC.md) for the model, [`CLI-SPEC.md`](CLI-SPEC.md) for the
 CLI, and [`features/cli/`](features/cli/) for executable contracts.

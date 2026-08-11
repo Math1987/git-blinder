@@ -38,3 +38,13 @@ Feature: Perimeter REST API (internal)
   Scenario: GET unknown perimeter returns 404
     When the operator GETs perimeter "unknown"
     Then the API responds with status 404
+
+  Scenario: API without Bearer token returns 401
+    When the operator GETs /api/perimeters without a token
+    Then the API responds with status 401
+    And the API error contains "Unauthorized"
+
+  Scenario: Reserved perimeter id "root" is rejected
+    When the operator POSTs perimeter "root" on repo "acme/platform" with read "infra/**"
+    Then the API responds with status 400
+    And the API error contains "reserved"

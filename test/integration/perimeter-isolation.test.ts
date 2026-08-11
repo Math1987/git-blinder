@@ -132,9 +132,21 @@ describe('Perimeter isolation — tools/list', () => {
     expect(toolNames).not.toContain('list_branches');
   });
 
-  it('root /mcp sees all 8 tools', async () => {
-    const result = await mcpCall(`http://127.0.0.1:${serverHandle.port}`, '', 'tools/list') as any;
+  it('/mcp/root sees all 8 tools', async () => {
+    const result = await mcpCall(`http://127.0.0.1:${serverHandle.port}`, 'root', 'tools/list') as any;
     expect(result.result.tools).toHaveLength(8);
+  });
+
+  it('POST /mcp rejects tools (405)', async () => {
+    const res = await fetch(`http://127.0.0.1:${serverHandle.port}/mcp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    expect(res.status).toBe(405);
   });
 });
 
@@ -160,5 +172,15 @@ describe('Perimeter isolation — routing', () => {
     const body = await res.json() as any;
     expect(body.perimeter.id).toBe('infra-auditor');
     expect(body.perimeter.repo).toBe('acme/platform');
+  });
+
+  it('/api requires Bearer ops token', async () => {
+    const bare = await fetch(`http://127.0.0.1:${serverHandle.port}/api/perimeters`);
+    expect(bare.status).toBe(401);
+
+    const ok = await fetch(`http://127.0.0.1:${serverHandle.port}/api/perimeters`, {
+      headers: { Authorization: 'Bearer fake_token' },
+    });
+    expect(ok.status).toBe(200);
   });
 });

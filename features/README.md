@@ -10,15 +10,15 @@ Executable contracts driven by the CLI and in-process server. These track the im
 
 | File | Contract area |
 |---|---|
-| `cli/01_serve.feature` | serve with token, root endpoint, list tools |
+| `cli/01_serve.feature` | serve ; health `/mcp` ; `POST /mcp` 405 ; `/mcp/root` tools |
 | `cli/02_perimeter.feature` | perimeter create / list / show / id validation |
-| `cli/03_perimeter_mcp.feature` | `/mcp/<id>` binding, scoped tools/list |
+| `cli/03_perimeter_mcp.feature` | `/mcp/<id>` binding, scoped tools/list ; ops `/mcp/root` |
 | `cli/04_branches.feature` | operator `branches list` |
 | `cli/05_repos.feature` | operator `repos list` |
 | `cli/06_perimeter_branches.feature` | perimeter branch allowlist |
 | `cli/07_mcp_branch_binding.feature` | `/mcp/<id>/<branch>` + forced ref |
 | `cli/08_commit_history.feature` | filtered `perimeter commits list\|show` |
-| `support/01_api_perimeters.feature` | internal REST `/api/perimeters` |
+| `support/01_api_perimeters.feature` | REST `/api/perimeters` + Bearer 401 + reserved `root` |
 
 ### Agent contracts (`features/0*.feature`)
 

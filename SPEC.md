@@ -2,7 +2,7 @@
 
 > Un MCP local. Plusieurs périmètres. Plusieurs agents en parallèle. Chacun ne voit que sa fenêtre.
 
-**Version** 0.3 · **Date** 2026-08-11 · **Statut** Alignée sur l’implémentation actuelle (allowlist branches + binding URL + historique filtré)
+**Version** 0.4 · **Date** 2026-08-11 · **Statut** Alignée sur l’implémentation actuelle (allowlist + binding URL + historique filtré + surface ops `/mcp/root` + `/api` Bearer)
 
 ---
 
@@ -52,13 +52,15 @@ Token GitHub: git_pat-…
 
 Un secret GitHub (PAT ou équivalent) détenu uniquement par git-blinder-mcp. Il définit le plafond absolu de ce que le process peut faire. Fourni via `--token` ou `GITHUB_TOKEN` au `serve` — jamais dans la config versionnable.
 
+**Double rôle (V0) :** le même secret sert de **Bearer ops** pour `/api/*` et pour les commandes CLI opérateur (`perimeter*`, `repos`, `branches`). Les endpoints MCP périmètre (`/mcp/<id>[/<branch>]`) ne sont **pas** authentifiés par Bearer — l’isolation repose sur l’URL (capability-by-path). Les URLs opaques / secrets par périmètre sont hors V0.
+
 ### 3.2 Périmètre
 
 Une fenêtre découpée dans ce plafond. Un périmètre déclare :
 
 | Champ | Rôle |
 |---|---|
-| `id` | Identifiant URL-safe (`[a-z0-9-]+`), unique |
+| `id` | Identifiant URL-safe (`[a-z0-9-]+`), unique ; **`root` est réservé** (surface ops) |
 | `repo` | Dépôt cible (`owner/name`) |
 | `tools` | Sous-ensemble d’outils autorisés (optionnel ; sinon catalogue agent) |
 | `read` | Globs de chemins lisibles (relatifs à la racine du dépôt) |
@@ -93,6 +95,13 @@ perimeters:
 | `/mcp/<id>` | `default_branch` du périmètre |
 | `/mcp/<id>/<branch>` | `<branch>` si elle est dans l’allowlist ; sinon **404** |
 
+Hors binding agent :
+
+| URL | Rôle |
+|---|---|
+| `/mcp` | Health / status (pas d’outils MCP) |
+| `/mcp/root` | Surface ops **non filtrée** — jamais pour un agent |
+
 Changer de branche = déconnecter / reconnecter sur une autre URL. Pas d’état « checkout » côté serveur. Pas d’outil agent pour lister ou créer des branches.
 
 ### 3.4 Rôles
@@ -117,8 +126,8 @@ Le contexte runtime d’un agent sur une connexion : périmètre résolu, branch
 ┌──────────────────────────────────────────────┐
 │  CLI                                         │  serve, perimeter*, branches, repos
 ├──────────────────────────────────────────────┤
-│  HTTP / MCP transport                        │  /mcp, /mcp/<id>[/<branch>], /api/*
-│  (Option B : connexion = périmètre×branche)  │
+│  HTTP / MCP transport                        │  /mcp (health), /mcp/root (ops),
+│  (Option B : connexion = périmètre×branche)  │  /mcp/<id>[/<branch>], /api/* (Bearer)
 ├──────────────────────────────────────────────┤
 │  Core (pur)                                  │  decide Allow / Deny / Invisible
 │  - normalisation chemins                     │
@@ -138,7 +147,8 @@ Le contexte runtime d’un agent sur une connexion : périmètre résolu, branch
 ```
 Client ──► /mcp/infra           ──► Session(perimeter=infra, branch=main)
 Client ──► /mcp/infra/feat-aws  ──► Session(perimeter=infra, branch=feat-aws)
-Client ──► /mcp                   ──► Root non filtré (ops / debug — pas pour agents)
+Client ──► /mcp/root            ──► Ops non filtré (pas pour agents)
+Client ──► /mcp                 ──► Health only (pas d’outils)
 ```
 
 ### 4.3 Process model
@@ -160,11 +170,11 @@ git-blinder serve --token "$GITHUB_TOKEN" [--port 7400] [--config config.yaml]
 
 git-blinder tools
 
-git-blinder repos list [--url …]
-git-blinder branches list --repo owner/repo [--url …]
+git-blinder repos list [--url …] [--token …]
+git-blinder branches list --repo owner/repo [--url …] [--token …]
 
-git-blinder perimeter create <id> --repo owner/repo --read <glob> [--write <glob>] [--tools a,b,c]
-git-blinder perimeter list|show|delete <id>
+git-blinder perimeter create <id> --repo owner/repo --read <glob> [--write <glob>] [--tools a,b,c] [--url …] [--token …]
+git-blinder perimeter list|show|delete <id> [--url …] [--token …]
 
 git-blinder perimeter branch list <id>
 git-blinder perimeter branch add <id> <branch>     # vérifie existence GitHub
@@ -177,8 +187,10 @@ git-blinder perimeter commits show <id> <sha> [--branch <name>]
 Notes :
 
 - Les commandes `perimeter*` / `repos` / `branches` / `commits` parlent au serveur déjà up (`--url`, défaut `http://127.0.0.1:7400`).
+- Elles authentifient `/api/*` avec `--token` ou `GITHUB_TOKEN` (**même secret** que `serve`).
 - `branches list` et `repos list` sont des outils **opérateur** (découverte GitHub), pas la surface agent.
 - `perimeter commits *` applique le même filtrage que les tools MCP `list_commits` / `get_commit`.
+- Id `root` refusé à la création (réservé à `/mcp/root`).
 
 ### 5.1 Configuration
 
@@ -186,7 +198,19 @@ YAML optionnel au boot (`--config`) pour précharger des périmètres. Le token 
 
 ---
 
-## 6. Modèle de sécurité du périmètre
+## 6. Modèle de sécurité
+
+### 6.0 Surfaces et confiance (V0)
+
+| Surface | Auth | Public cible |
+|---|---|---|
+| `GET /mcp` | aucune | status opérateur (ids de périmètres) |
+| `POST /mcp` | — | **interdit** (405) — ne sert plus d’outils |
+| `/mcp/root` | aucune* | ops / debug — catalogue non filtré |
+| `/mcp/<id>[/<branch>]` | aucune* | agent — scoped |
+| `/api/*` | `Authorization: Bearer <token serve>` | CLI / ops uniquement |
+
+\* Capability-by-path : connaître l’URL suffit. Un agent avec shell sur la même machine peut encore sonder `/mcp/root` ou d’autres ids — ce n’est **pas** un sandbox OS. V0 ferme le piège « `POST /mcp` = tout voir » et protège la surface d’administration `/api`. Suites possibles : secret de session, URL opaque par périmètre, Host/Origin hardening.
 
 ### 6.1 Absence, pas refus (lecture)
 
@@ -252,7 +276,7 @@ Même s’ils figurent dans le grant `tools` du YAML, ils sont retirés de la su
 
 Outils agent typiques : `get_tree`, `get_file`, `get_files`, `push_files`, `list_commits`, `get_commit`.
 
-Le root `/mcp` (non filtré) peut encore exposer le catalogue complet pour le debug opérateur — **ne pas y brancher un agent**.
+`/mcp/root` (non filtré) expose le catalogue complet pour le debug opérateur — **ne pas y brancher un agent**. `POST /mcp` ne sert pas d’outils.
 
 ### 7.4 Filtrage du contenu (toujours)
 
@@ -291,16 +315,18 @@ Pas d’outil `commit` séparé. **`push_files`** crée un commit GitHub atomiqu
 
 ### 8.1 Catalogue
 
-| Tool | Root `/mcp` | Perimeter `/mcp/<id>[/<branch>]` |
-|---|---|---|
-| `get_tree` | oui | oui (si grant) |
-| `get_file` | oui | oui |
-| `get_files` | oui | oui |
-| `push_files` | oui | oui |
-| `list_commits` | oui | oui (filtré path + branche liée) |
-| `get_commit` | oui | oui (filtré fichiers) |
-| `list_branches` | oui | **non** |
-| `compare` | oui | **non** |
+| Tool | Ops `/mcp/root` | Perimeter `/mcp/<id>[/<branch>]` | `POST /mcp` |
+|---|---|---|---|
+| `get_tree` | oui | oui (si grant) | — |
+| `get_file` | oui | oui | — |
+| `get_files` | oui | oui | — |
+| `push_files` | oui | oui | — |
+| `list_commits` | oui | oui (filtré path + branche liée) | — |
+| `get_commit` | oui | oui (filtré fichiers) | — |
+| `list_branches` | oui | **non** | — |
+| `compare` | oui | **non** | — |
+
+`POST /mcp` → **405** (message pointant vers `/mcp/root` ou `/mcp/<id>`).
 
 ### 8.2 Ce que voit un agent
 
@@ -325,11 +351,13 @@ Plusieurs sessions sans mélange : pas d’état mutable partagé non synchronis
 
 | Méthode | Path | Rôle |
 |---|---|---|
-| GET | `/mcp` | Status + liste des ids de périmètres |
-| POST | `/mcp` | MCP root (non filtré) |
+| GET | `/mcp` | Status + liste des ids de périmètres (pas d’outils) |
+| POST | `/mcp` | 405 — outils absents |
+| GET/POST | `/mcp/root` | MCP ops non filtré (`root` id réservé) |
 | GET/POST | `/mcp/<id>` | Status / MCP bound à `default_branch` |
 | GET/POST | `/mcp/<id>/<branch>` | Status / MCP bound à la branche allowlistée |
-| GET/POST | `/api/perimeters` | List / create |
+| * | `/api/*` | **401** sans Bearer ops (= token de `serve`) |
+| GET/POST | `/api/perimeters` | List / create (`root` → 400 reserved) |
 | GET/DELETE | `/api/perimeters/:id` | Show / delete |
 | GET/POST/DELETE | `/api/perimeters/:id/branches[/:name]` | Allowlist |
 | GET | `/api/perimeters/:id/commits[/:sha]` | Historique filtré |
@@ -390,6 +418,10 @@ Plusieurs sessions sans mélange : pas d’état mutable partagé non synchronis
 | 13 | CLI d’abord, pas d’UI | Simplicité opératoire |
 | 14 | Token hors config versionnable | Ne jamais committer le secret |
 | 15 | Globs relatifs à la racine du dépôt | `repo` est déjà un champ du périmètre |
+| 16 | Outils non filtrés sur `/mcp/root`, pas `/mcp` | Évite le piège agent → `POST /mcp` |
+| 17 | Id `root` réservé | Pas de collision avec la surface ops |
+| 18 | `/api/*` protégé par Bearer (= token serve) | CLI / admin hors portée agent naïve |
+| 19 | MCP périmètre sans Bearer (V0) | Simplicité clients MCP HTTP ; risque ids devinables accepté |
 
 ---
 
@@ -399,6 +431,8 @@ Plusieurs sessions sans mélange : pas d’état mutable partagé non synchronis
 2. **Stdio spawner** — shim par périmètre devant le même daemon ; Core inchangé.
 3. **Persistance allowlist** — aujourd’hui registry mémoire (+ YAML boot) ; persistance runtime à préciser.
 4. **Globs sans préfixe statique** (`**`, `*.md`) — `list_commits` renvoie liste vide (pas de `path=` utilisable) ; politique à affiner si besoin.
+5. **Auth MCP plus forte** — secret de session, URL opaque par périmètre, validation `Host`/`Origin` (voir AUDIT C1).
+6. **`/mcp/root` opt-in** — éventuellement derrière un flag si on veut le couper en prod locale.
 
 ---
 
@@ -414,8 +448,11 @@ Un incrément n’est « bon » que si, à la main :
 6. `get_commit` mixte → fichiers in-scope + `omitted_count` ; hors-scope pur → not found.
 7. Une écriture hors `write` échoue clairement et n’atteint pas GitHub.
 8. Aucune réponse de A n’arrive chez B (et inversement).
+9. `POST /mcp` → 405 ; `POST /mcp/root` liste les 8 outils (ops).
+10. `/api/perimeters` sans Bearer → 401 ; avec le token de `serve` → OK.
+11. `perimeter create root …` → rejeté (id réservé).
 
-Contrats exécutables : `features/cli/*.feature`.
+Contrats exécutables : `features/cli/*.feature`, `features/support/01_api_perimeters.feature`.
 
 ---
 
@@ -423,14 +460,16 @@ Contrats exécutables : `features/cli/*.feature`.
 
 | Terme | Sens |
 |---|---|
-| Token | Credential GitHub du process |
+| Token | Credential GitHub du process (= Bearer ops V0) |
+| Ops token | Même secret, présenté en `Authorization: Bearer` sur `/api/*` |
 | Périmètre | Fenêtre outils + paths + allowlist branches |
 | Connexion / binding | Canal MCP lié à un périmètre **et** une branche |
 | Session | État runtime d’un agent sur une connexion |
 | Core | Moteur de décision pur |
 | Allowlist | Branches explicitement autorisées sur un périmètre |
 | Marqueur opaque | `omitted_count` sans nommer les paths hors scope |
-| Root `/mcp` | Surface non filtrée (ops) — pas pour agents |
+| `/mcp/root` | Surface non filtrée (ops) — pas pour agents |
+| Capability-by-path | Connaître `/mcp/<id>` suffit pour s’y connecter (V0) |
 
 ---
 

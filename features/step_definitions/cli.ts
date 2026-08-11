@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createAppServer } from '../../src/server/http.js';
 import { startMockGitHub, stopMockGitHub, getMockGitHubUrl, enableStandardFixture, resetUpstreamCalls } from './support/mock-github.js';
-import { world, resetWorldTransient, baseUrl } from './support/world.js';
+import { world, resetWorldTransient, baseUrl, OPS_TOKEN } from './support/world.js';
 
 function parseSSE(text: string): unknown {
   for (const line of text.split('\n')) {
@@ -17,6 +17,7 @@ function parseSSE(text: string): unknown {
 
 Before(async function () {
   resetWorldTransient();
+  process.env.GITHUB_TOKEN = OPS_TOKEN;
   await startMockGitHub();
   enableStandardFixture();
   resetUpstreamCalls();
@@ -33,7 +34,7 @@ After(async function () {
 async function ensureServer(): Promise<void> {
   if (world.serverHandle) return;
   process.env.GITHUB_API_URL = getMockGitHubUrl();
-  world.serverHandle = await createAppServer('fake_test_token', 0);
+  world.serverHandle = await createAppServer(OPS_TOKEN, 0);
 }
 
 // ── CLI process steps (for exit-code / stderr tests) ────────────────
@@ -57,9 +58,16 @@ When('the operator runs {string}', async function (cmd: string) {
     return;
   }
 
+  const env = { ...process.env };
+  // "serve" without --token must not inherit the harness GITHUB_TOKEN.
+  if (parts[0] === 'serve' && !parts.includes('--token')) {
+    delete env.GITHUB_TOKEN;
+  }
+
   const proc = spawn('npx', ['tsx', 'src/cli/index.ts', ...parts], {
     cwd: process.cwd(),
     stdio: 'pipe',
+    env,
   });
 
   let stdout = '';
@@ -126,9 +134,15 @@ When('an MCP client calls tools\\/list on \\/mcp', async function () {
   });
 
   const raw = await res.text();
+  let body: any;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    body = { raw };
+  }
   world.lastResponse = {
     status: res.status,
-    body: parseSSE(raw),
+    body,
     raw,
   };
 });

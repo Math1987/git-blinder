@@ -31,7 +31,8 @@ OPTIONS (serve)
   --port <PORT>      Port to listen on (default: 7400)
   --config <PATH>    Path to config YAML (default: config.yaml)
 
-OPTIONS (perimeter / branches)
+OPTIONS (perimeter / branches / repos)
+  --token <TOKEN>    Ops Bearer token (same as serve; or set GITHUB_TOKEN)
   --url <URL>        Server URL (default: http://127.0.0.1:7400)
   --repo <owner/repo>
   --read <glob>
@@ -52,14 +53,17 @@ EXAMPLES
   git-blinder tools
 
 ENDPOINTS (when running)
-  GET  /mcp              Server status + perimeters list
-  POST /mcp              MCP protocol (unfiltered, all tools)
-  GET  /mcp/<id>         Perimeter status (bound to default branch)
-  POST /mcp/<id>         MCP protocol (scoped, default branch)
+  GET  /mcp                Server status + perimeters list (no tools)
+  POST /mcp                405 — tools are not on /mcp
+  GET  /mcp/root           Ops unfiltered MCP status
+  POST /mcp/root           MCP protocol (unfiltered, all tools) — ops only
+  GET  /mcp/<id>           Perimeter status (bound to default branch)
+  POST /mcp/<id>           MCP protocol (scoped, default branch)
   GET  /mcp/<id>/<branch>  Perimeter status (bound branch, allowlisted)
   POST /mcp/<id>/<branch>  MCP protocol (scoped, forced branch)
-  GET  /api/perimeters   List perimeters
-  POST /api/perimeters   Create a perimeter
+  /api/*                   Requires Authorization: Bearer <ops-token>
+  GET  /api/perimeters     List perimeters
+  POST /api/perimeters      Create a perimeter (id "root" is reserved)
   GET  /api/perimeters/:id/commits         Filtered commit list
   GET  /api/perimeters/:id/commits/:sha    Filtered commit details
   GET  /api/repos/:owner/:repo/branches   List repository branches

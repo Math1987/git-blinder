@@ -4,12 +4,13 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createAppServer } from '../../src/server/http.js';
 import { getMockGitHubUrl } from './support/mock-github.js';
-import { world, baseUrl } from './support/world.js';
+import { world, baseUrl, OPS_TOKEN } from './support/world.js';
 
 async function ensureServer(): Promise<void> {
   if (world.serverHandle) return;
   process.env.GITHUB_API_URL = getMockGitHubUrl();
-  world.serverHandle = await createAppServer('fake_test_token', 0);
+  process.env.GITHUB_TOKEN = OPS_TOKEN;
+  world.serverHandle = await createAppServer(OPS_TOKEN, 0);
 }
 
 function parseToolList(raw: string): string[] {

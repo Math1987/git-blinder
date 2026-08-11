@@ -2,12 +2,13 @@ import { Given, When, Then } from '@cucumber/cucumber';
 import { strict as assert } from 'node:assert';
 import { createAppServer } from '../../src/server/http.js';
 import { getMockGitHubUrl, getUpstreamCalls, resetUpstreamCalls, upstreamCallCount } from './support/mock-github.js';
-import { world, baseUrl, getAgent, type AgentSession } from './support/world.js';
+import { world, baseUrl, getAgent, OPS_TOKEN, opsHeaders, type AgentSession } from './support/world.js';
 
 async function ensureServer(): Promise<void> {
   if (world.serverHandle) return;
   process.env.GITHUB_API_URL = getMockGitHubUrl();
-  world.serverHandle = await createAppServer('fake_test_token', 0);
+  process.env.GITHUB_TOKEN = OPS_TOKEN;
+  world.serverHandle = await createAppServer(OPS_TOKEN, 0);
 }
 
 function parseMcpResponse(text: string): any {
@@ -53,7 +54,7 @@ async function createPerimeter(opts: {
   await ensureServer();
   const res = await fetch(`${baseUrl()}/api/perimeters`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: opsHeaders(),
     body: JSON.stringify({
       id: opts.id,
       repo: opts.repo ?? 'acme/platform',
@@ -68,13 +69,15 @@ async function createPerimeter(opts: {
 
 async function ensureBranchAllowed(id: string, branch: string): Promise<void> {
   await ensureServer();
-  const listed = await fetch(`${baseUrl()}/api/perimeters/${id}/branches`);
+  const listed = await fetch(`${baseUrl()}/api/perimeters/${id}/branches`, {
+    headers: opsHeaders(),
+  });
   const body = await listed.json() as any;
   if ((body.branches ?? []).includes(branch)) return;
 
   const res = await fetch(`${baseUrl()}/api/perimeters/${id}/branches`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: opsHeaders(),
     body: JSON.stringify({ name: branch }),
   });
   assert.ok(res.status < 400, `Failed to allow branch ${branch}: ${await res.text()}`);

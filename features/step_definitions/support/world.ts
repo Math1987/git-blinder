@@ -1,5 +1,16 @@
 import type { ServerHandle } from '../../../src/server/http.js';
 
+/** Same token passed to createAppServer in the Cucumber harness. */
+export const OPS_TOKEN = 'fake_test_token';
+
+export function opsHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${OPS_TOKEN}`,
+    ...extra,
+  };
+}
+
 export interface AgentSession {
   id: string;
   perimeterId: string;

@@ -2,7 +2,7 @@
 Feature: Perimeter MCP endpoints
   Each perimeter is exposed as its own MCP URL under /mcp/<id>.
   An agent connects to one endpoint and only sees that perimeter's
-  tools and path scope. The root /mcp stays unfiltered.
+  tools and path scope. Ops unfiltered tools stay on /mcp/root.
 
   Background:
     Given the server is running
@@ -48,11 +48,11 @@ Feature: Perimeter MCP endpoints
     When an MCP client calls tools/list on /mcp/infra
     Then the tool list contains "list_commits"
 
-  # ── Root stays unfiltered ──────────────────────────────────────────
+  # ── Ops root stays unfiltered ──────────────────────────────────────
 
-  Scenario: Root /mcp still lists all tools after perimeters exist
+  Scenario: /mcp/root still lists all tools after perimeters exist
     Given perimeter "infra" already exists on repo "acme/platform" granting tools [get_file]
-    When an MCP client calls tools/list on /mcp
+    When an MCP client calls tools/list on /mcp/root
     Then the tool list contains the tools available through the token
     And no perimeter filtering is applied
 

@@ -1,16 +1,16 @@
-const DEFAULT_URL = 'http://127.0.0.1:7400';
+import { api, DEFAULT_URL, resolveOpsToken } from './http.js';
 
 function usage(): never {
   console.error(`Usage:
-  git-blinder perimeter create <id> --repo <owner/repo> --read <glob> [--write <glob>] [--tools <a,b,c>] [--url <url>]
-  git-blinder perimeter list [--url <url>]
-  git-blinder perimeter show <id> [--url <url>]
-  git-blinder perimeter delete <id> [--url <url>]
-  git-blinder perimeter branch list <id> [--url <url>]
-  git-blinder perimeter branch add <id> <branch> [--url <url>]
-  git-blinder perimeter branch remove <id> <branch> [--url <url>]
-  git-blinder perimeter commits list <id> [--branch <name>] [--url <url>]
-  git-blinder perimeter commits show <id> <sha> [--branch <name>] [--url <url>]`);
+  git-blinder perimeter create <id> --repo <owner/repo> --read <glob> [--write <glob>] [--tools <a,b,c>] [--url <url>] [--token <TOKEN>]
+  git-blinder perimeter list [--url <url>] [--token <TOKEN>]
+  git-blinder perimeter show <id> [--url <url>] [--token <TOKEN>]
+  git-blinder perimeter delete <id> [--url <url>] [--token <TOKEN>]
+  git-blinder perimeter branch list <id> [--url <url>] [--token <TOKEN>]
+  git-blinder perimeter branch add <id> <branch> [--url <url>] [--token <TOKEN>]
+  git-blinder perimeter branch remove <id> <branch> [--url <url>] [--token <TOKEN>]
+  git-blinder perimeter commits list <id> [--branch <name>] [--url <url>] [--token <TOKEN>]
+  git-blinder perimeter commits show <id> <sha> [--branch <name>] [--url <url>] [--token <TOKEN>]`);
   process.exit(1);
 }
 
@@ -28,24 +28,6 @@ function parseTools(raw?: string): string[] | undefined {
   if (!raw) return undefined;
   const tools = raw.split(',').map((t) => t.trim()).filter(Boolean);
   return tools.length > 0 ? tools : undefined;
-}
-
-async function api(url: string, path: string, init?: RequestInit): Promise<{ status: number; body: any }> {
-  const res = await fetch(`${url.replace(/\/$/, '')}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  });
-  const text = await res.text();
-  let body: any;
-  try {
-    body = text ? JSON.parse(text) : undefined;
-  } catch {
-    body = { error: text };
-  }
-  return { status: res.status, body };
 }
 
 function printPerimeter(body: any): void {
@@ -67,6 +49,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
   const rest = argv.slice(1);
   const flags = parseFlags(rest);
   const url = flags.url ?? DEFAULT_URL;
+  const token = resolveOpsToken(flags);
   const positional = rest.filter((a, i, arr) => !(a.startsWith('--') || arr[i - 1]?.startsWith('--')));
 
   if (sub === 'create') {
@@ -74,7 +57,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     if (!id || !flags.repo || !flags.read) usage();
 
     const tools = parseTools(flags.tools);
-    const { status, body } = await api(url, '/api/perimeters', {
+    const { status, body } = await api(url, '/api/perimeters', token, {
       method: 'POST',
       body: JSON.stringify({
         id,
@@ -106,7 +89,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
   }
 
   if (sub === 'list') {
-    const { status, body } = await api(url, '/api/perimeters');
+    const { status, body } = await api(url, '/api/perimeters', token);
     if (status >= 400) {
       console.error(`Error: ${body.error ?? 'failed to list perimeters'}`);
       process.exit(1);
@@ -134,7 +117,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     const id = positional[0];
     if (!id) usage();
 
-    const { status, body } = await api(url, `/api/perimeters/${id}`);
+    const { status, body } = await api(url, `/api/perimeters/${id}`, token);
     if (status === 404) {
       console.error(`Error: ${body.error ?? 'not found'}`);
       process.exit(1);
@@ -152,7 +135,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     const id = positional[0];
     if (!id) usage();
 
-    const { status, body } = await api(url, `/api/perimeters/${id}`, { method: 'DELETE' });
+    const { status, body } = await api(url, `/api/perimeters/${id}`, token, { method: 'DELETE' });
     if (status === 404) {
       console.error(`Error: ${body.error ?? 'not found'}`);
       process.exit(1);
@@ -174,7 +157,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     if (!action || !id) usage();
 
     if (action === 'list') {
-      const { status, body } = await api(url, `/api/perimeters/${id}/branches`);
+      const { status, body } = await api(url, `/api/perimeters/${id}/branches`, token);
       if (status === 404) {
         console.error(`Error: ${body.error ?? 'not found'}`);
         process.exit(1);
@@ -196,7 +179,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
 
     if (action === 'add') {
       if (!branch) usage();
-      const { status, body } = await api(url, `/api/perimeters/${id}/branches`, {
+      const { status, body } = await api(url, `/api/perimeters/${id}/branches`, token, {
         method: 'POST',
         body: JSON.stringify({ name: branch }),
       });
@@ -211,7 +194,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
 
     if (action === 'remove') {
       if (!branch) usage();
-      const { status, body } = await api(url, `/api/perimeters/${id}/branches/${encodeURIComponent(branch)}`, {
+      const { status, body } = await api(url, `/api/perimeters/${id}/branches/${encodeURIComponent(branch)}`, token, {
         method: 'DELETE',
       });
       if (status >= 400) {
@@ -237,7 +220,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     const branchQs = flags.branch ? `?branch=${encodeURIComponent(flags.branch)}` : '';
 
     if (action === 'list') {
-      const { status, body } = await api(url, `/api/perimeters/${id}/commits${branchQs}`);
+      const { status, body } = await api(url, `/api/perimeters/${id}/commits${branchQs}`, token);
       if (status >= 400) {
         console.error(`Error: ${body.error ?? 'failed to list commits'}`);
         process.exit(1);
@@ -257,7 +240,7 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
 
     if (action === 'show') {
       if (!sha) usage();
-      const { status, body } = await api(url, `/api/perimeters/${id}/commits/${encodeURIComponent(sha)}${branchQs}`);
+      const { status, body } = await api(url, `/api/perimeters/${id}/commits/${encodeURIComponent(sha)}${branchQs}`, token);
       if (status >= 400) {
         console.error(`Error: ${body.error ?? 'failed to show commit'}`);
         process.exit(1);

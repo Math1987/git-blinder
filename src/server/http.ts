@@ -21,6 +21,7 @@ import {
   BranchAlreadyAllowedError,
   BranchNotAllowedError,
   CannotRemoveDefaultBranchError,
+  ReservedPerimeterIdError,
   PerimeterRegistry,
 } from './perimeter-registry.js';
 
@@ -120,6 +121,13 @@ function jsonResponse(res: ServerResponse, status: number, body: unknown): void 
   res.end(JSON.stringify(body));
 }
 
+function extractBearerToken(req: IncomingMessage): string | undefined {
+  const header = req.headers.authorization;
+  if (!header) return undefined;
+  const match = /^Bearer\s+(.+)$/i.exec(header.trim());
+  return match?.[1]?.trim() || undefined;
+}
+
 function perimeterPayload(p: ResolvedPerimeter) {
   return {
     id: p.id,
@@ -179,6 +187,17 @@ export async function createAppServer(
 
   async function handleApi(req: IncomingMessage, res: ServerResponse, url: string): Promise<boolean> {
     const pathname = url.split('?')[0];
+    if (!pathname.startsWith('/api/') && pathname !== '/api') {
+      return false;
+    }
+
+    const presented = extractBearerToken(req);
+    if (!presented || presented !== token) {
+      jsonResponse(res, 401, {
+        error: 'Unauthorized: Bearer token required (same token used to start the server)',
+      });
+      return true;
+    }
 
     if (pathname === '/api/perimeters' || pathname === '/api/perimeters/') {
       if (req.method === 'GET') {
@@ -216,7 +235,7 @@ export async function createAppServer(
         } catch (err: any) {
           if (err instanceof PerimeterAlreadyExistsError) {
             jsonResponse(res, 409, { error: err.message });
-          } else if (err instanceof InvalidPerimeterIdError) {
+          } else if (err instanceof ReservedPerimeterIdError || err instanceof InvalidPerimeterIdError) {
             jsonResponse(res, 400, { error: err.message });
           } else {
             jsonResponse(res, 400, { error: err.message ?? 'Invalid perimeter' });
@@ -469,6 +488,23 @@ export async function createAppServer(
         return;
       }
 
+      jsonResponse(res, 405, {
+        error: 'MCP tools are not available on /mcp. Use /mcp/root (ops) or /mcp/<perimeter-id>.',
+      });
+      return;
+    }
+
+    if (pathname === '/mcp/root') {
+      if (req.method === 'GET' && !req.headers.accept?.includes('text/event-stream')) {
+        jsonResponse(res, 200, {
+          name: 'git-blinder-mcp/root',
+          status: 'running',
+          user: identity.login,
+          unfiltered: true,
+        });
+        return;
+      }
+
       try {
         const body = req.method === 'POST' ? await parseBody(req) : undefined;
         await rootHandler(req, res, body);
@@ -484,6 +520,12 @@ export async function createAppServer(
     if (perimeterMatch) {
       const perimeterId = perimeterMatch[1];
       const branchPart = perimeterMatch[2];
+
+      if (perimeterId === 'root') {
+        // /mcp/root/<anything> is not a perimeter binding
+        jsonResponse(res, 404, { error: 'Not found' });
+        return;
+      }
 
       if (!registry.has(perimeterId)) {
         jsonResponse(res, 404, { error: `Perimeter "${perimeterId}" not found` });

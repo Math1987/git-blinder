@@ -1,8 +1,8 @@
-const DEFAULT_URL = 'http://127.0.0.1:7400';
+import { api, DEFAULT_URL, resolveOpsToken } from './http.js';
 
 function usage(): never {
   console.error(`Usage:
-  git-blinder branches list --repo <owner/repo> [--url <url>]`);
+  git-blinder branches list --repo <owner/repo> [--url <url>] [--token <TOKEN>]`);
   process.exit(1);
 }
 
@@ -16,18 +16,6 @@ function parseFlags(argv: string[]): Record<string, string> {
   return flags;
 }
 
-async function api(url: string, path: string): Promise<{ status: number; body: any }> {
-  const res = await fetch(`${url.replace(/\/$/, '')}${path}`);
-  const text = await res.text();
-  let body: any;
-  try {
-    body = text ? JSON.parse(text) : undefined;
-  } catch {
-    body = { error: text };
-  }
-  return { status: res.status, body };
-}
-
 export async function runBranchesCommand(argv: string[]): Promise<void> {
   const sub = argv[0];
   if (!sub || sub === '--help' || sub === '-h') usage();
@@ -35,6 +23,7 @@ export async function runBranchesCommand(argv: string[]): Promise<void> {
   const rest = argv.slice(1);
   const flags = parseFlags(rest);
   const url = flags.url ?? DEFAULT_URL;
+  const token = resolveOpsToken(flags);
 
   if (sub !== 'list') {
     console.error(`Unknown branches command: ${sub}`);
@@ -47,7 +36,7 @@ export async function runBranchesCommand(argv: string[]): Promise<void> {
   }
 
   const [owner, repo] = flags.repo.split('/');
-  const { status, body } = await api(url, `/api/repos/${owner}/${repo}/branches`);
+  const { status, body } = await api(url, `/api/repos/${owner}/${repo}/branches`, token);
 
   if (status === 404) {
     console.error(`Error: ${body.error ?? 'repository not found'}`);

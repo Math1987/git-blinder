@@ -3,6 +3,16 @@ import { resolvePerimeter } from '../config/schema.js';
 
 const PERIMETER_ID_RE = /^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/;
 
+/** Reserved for the unfiltered operator MCP endpoint `/mcp/root`. */
+export const RESERVED_PERIMETER_IDS = new Set(['root']);
+
+export class ReservedPerimeterIdError extends Error {
+  constructor(id: string) {
+    super(`Perimeter id "${id}" is reserved`);
+    this.name = 'ReservedPerimeterIdError';
+  }
+}
+
 export class PerimeterAlreadyExistsError extends Error {
   constructor(id: string) {
     super(`Perimeter "${id}" already exists`);
@@ -61,6 +71,9 @@ export class PerimeterRegistry {
   create(id: string, config: PerimeterConfig, defaultBranch?: string): ResolvedPerimeter {
     if (!PERIMETER_ID_RE.test(id)) {
       throw new InvalidPerimeterIdError(id);
+    }
+    if (RESERVED_PERIMETER_IDS.has(id)) {
+      throw new ReservedPerimeterIdError(id);
     }
     if (this.store.has(id)) {
       throw new PerimeterAlreadyExistsError(id);

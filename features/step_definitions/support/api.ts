@@ -2,12 +2,13 @@ import { Given, When, Then } from '@cucumber/cucumber';
 import { strict as assert } from 'node:assert';
 import { createAppServer } from '../../../src/server/http.js';
 import { getMockGitHubUrl } from './mock-github.js';
-import { world, baseUrl } from './world.js';
+import { world, baseUrl, OPS_TOKEN, opsHeaders } from './world.js';
 
 async function ensureServer(): Promise<void> {
   if (world.serverHandle) return;
   process.env.GITHUB_API_URL = getMockGitHubUrl();
-  world.serverHandle = await createAppServer('fake_test_token', 0);
+  process.env.GITHUB_TOKEN = OPS_TOKEN;
+  world.serverHandle = await createAppServer(OPS_TOKEN, 0);
 }
 
 export async function postPerimeter(body: {
@@ -20,7 +21,7 @@ export async function postPerimeter(body: {
   await ensureServer();
   const res = await fetch(`${baseUrl()}/api/perimeters`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: opsHeaders(),
     body: JSON.stringify({
       id: body.id,
       repo: body.repo,
@@ -34,13 +35,17 @@ export async function postPerimeter(body: {
 
 export async function getPerimeter(id: string): Promise<{ status: number; body: any }> {
   await ensureServer();
-  const res = await fetch(`${baseUrl()}/api/perimeters/${id}`);
+  const res = await fetch(`${baseUrl()}/api/perimeters/${id}`, {
+    headers: opsHeaders(),
+  });
   return { status: res.status, body: await res.json() };
 }
 
 export async function listPerimeters(): Promise<{ status: number; body: any }> {
   await ensureServer();
-  const res = await fetch(`${baseUrl()}/api/perimeters`);
+  const res = await fetch(`${baseUrl()}/api/perimeters`, {
+    headers: opsHeaders(),
+  });
   return { status: res.status, body: await res.json() };
 }
 
@@ -72,6 +77,12 @@ When('the operator GETs perimeter {string}', async function (id: string) {
 
 When('the operator GETs \\/api\\/perimeters', async function () {
   world.lastResponse = await listPerimeters();
+});
+
+When('the operator GETs \\/api\\/perimeters without a token', async function () {
+  await ensureServer();
+  const res = await fetch(`${baseUrl()}/api/perimeters`);
+  world.lastResponse = { status: res.status, body: await res.json() };
 });
 
 Then('the API responds with status {int}', function (status: number) {
