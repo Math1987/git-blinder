@@ -137,6 +137,15 @@ Then('no perimeter tool filtering is applied', function () {
   assert.strictEqual(tools.length, 7, `Expected 7 tools (no tool subset), got ${tools.length}`);
 });
 
+Then('branch discovery tools are hidden from the perimeter', function () {
+  const tools = world.lastResponse?.body?.result?.tools;
+  assert.ok(Array.isArray(tools), 'Expected tools array');
+  const names = tools.map((t: any) => t.name);
+  assert.ok(!names.includes('list_branches'), `Expected list_branches hidden, got ${JSON.stringify(names)}`);
+  assert.ok(!names.includes('compare'), `Expected compare hidden, got ${JSON.stringify(names)}`);
+  assert.strictEqual(tools.length, 5, `Expected 5 perimeter agent tools, got ${tools.length}`);
+});
+
 When('the operator deletes perimeter {string}', async function (id: string) {
   await ensureServer();
   await runCli(['perimeter', 'delete', id, '--url', baseUrl()]);

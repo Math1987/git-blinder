@@ -17,24 +17,43 @@ function json(value: unknown): ToolResult {
 }
 
 /**
- * Create tool handlers that are scoped to a perimeter.
+ * Create tool handlers scoped to a perimeter and a connection-bound branch.
  * - decide() gates every call
+ * - owner/repo/ref/branch/sha are forced from the binding
  * - Results are filtered through the Core
  */
-export function createScopedHandlers(octokit: Octokit, perimeter: ResolvedPerimeter) {
+export function createScopedHandlers(
+  octokit: Octokit,
+  perimeter: ResolvedPerimeter,
+  boundBranch: string,
+) {
   const rawHandlers = createToolHandlers(octokit);
+
+  function bindRepo<T extends Record<string, unknown>>(args: T): T & {
+    owner: string;
+    repo: string;
+    ref: string;
+    branch: string;
+    sha: string;
+  } {
+    return {
+      ...args,
+      owner: perimeter.owner,
+      repo: perimeter.repoName,
+      ref: boundBranch,
+      branch: boundBranch,
+      sha: boundBranch,
+    };
+  }
 
   return {
     async get_tree(args: z.infer<typeof toolSchemas.get_tree>) {
-      const verdict = decide(perimeter, 'get_tree', args as Record<string, unknown>);
+      const callArgs = bindRepo(args as Record<string, unknown>);
+      const verdict = decide(perimeter, 'get_tree', callArgs);
       if (verdict.kind === 'invisible') return text('Not found');
       if (verdict.kind === 'deny') return text(`Error: ${verdict.reason}`);
 
-      const result = await rawHandlers.get_tree({
-        ...args,
-        owner: perimeter.owner,
-        repo: perimeter.repoName,
-      });
+      const result = await rawHandlers.get_tree(callArgs);
 
       const parsed = JSON.parse(result.content[0].text);
       const filtered = filterTree(perimeter, parsed.files);
@@ -48,29 +67,25 @@ export function createScopedHandlers(octokit: Octokit, perimeter: ResolvedPerime
 
     async get_file(args: z.infer<typeof toolSchemas.get_file>) {
       const normalizedPath = normalizePath(args.path);
-      const callArgs = { ...args, path: normalizedPath ?? args.path };
+      const callArgs = bindRepo({
+        ...(args as Record<string, unknown>),
+        path: normalizedPath ?? args.path,
+      });
 
-      const verdict = decide(perimeter, 'get_file', callArgs as Record<string, unknown>);
+      const verdict = decide(perimeter, 'get_file', callArgs);
       if (verdict.kind === 'invisible') return text(`Not found: ${args.path}`);
       if (verdict.kind === 'deny') return text(`Error: ${verdict.reason}`);
 
-      return rawHandlers.get_file({
-        ...callArgs,
-        owner: perimeter.owner,
-        repo: perimeter.repoName,
-      });
+      return rawHandlers.get_file(callArgs as z.infer<typeof toolSchemas.get_file>);
     },
 
     async get_files(args: z.infer<typeof toolSchemas.get_files>) {
-      const verdict = decide(perimeter, 'get_files', args as Record<string, unknown>);
+      const callArgs = bindRepo(args as Record<string, unknown>);
+      const verdict = decide(perimeter, 'get_files', callArgs);
       if (verdict.kind === 'invisible') return text('Not found');
       if (verdict.kind === 'deny') return text(`Error: ${verdict.reason}`);
 
-      const result = await rawHandlers.get_files({
-        ...args,
-        owner: perimeter.owner,
-        repo: perimeter.repoName,
-      });
+      const result = await rawHandlers.get_files(callArgs as z.infer<typeof toolSchemas.get_files>);
 
       const parsed = JSON.parse(result.content[0].text);
       const filtered = filterTree(perimeter, parsed.files.map((f: any) => ({ path: f.path, size: f.size })));
@@ -87,60 +102,21 @@ export function createScopedHandlers(octokit: Octokit, perimeter: ResolvedPerime
     },
 
     async push_files(args: z.infer<typeof toolSchemas.push_files>) {
-      const verdict = decide(perimeter, 'push_files', args as Record<string, unknown>);
+      const callArgs = bindRepo(args as Record<string, unknown>);
+      const verdict = decide(perimeter, 'push_files', callArgs);
       if (verdict.kind === 'invisible') return text('Not found');
       if (verdict.kind === 'deny') return text(`Error: ${verdict.reason}`);
 
-      return rawHandlers.push_files({
-        ...args,
-        owner: perimeter.owner,
-        repo: perimeter.repoName,
-      });
-    },
-
-    async list_branches(args: z.infer<typeof toolSchemas.list_branches>) {
-      const verdict = decide(perimeter, 'list_branches', args as Record<string, unknown>);
-      if (verdict.kind === 'invisible') return text('Not found');
-      if (verdict.kind === 'deny') return text(`Error: ${verdict.reason}`);
-
-      return rawHandlers.list_branches({
-        ...args,
-        owner: perimeter.owner,
-        repo: perimeter.repoName,
-      });
+      return rawHandlers.push_files(callArgs as z.infer<typeof toolSchemas.push_files>);
     },
 
     async list_commits(args: z.infer<typeof toolSchemas.list_commits>) {
-      const verdict = decide(perimeter, 'list_commits', args as Record<string, unknown>);
+      const callArgs = bindRepo(args as Record<string, unknown>);
+      const verdict = decide(perimeter, 'list_commits', callArgs);
       if (verdict.kind === 'invisible') return text('Not found');
       if (verdict.kind === 'deny') return text(`Error: ${verdict.reason}`);
 
-      return rawHandlers.list_commits({
-        ...args,
-        owner: perimeter.owner,
-        repo: perimeter.repoName,
-      });
-    },
-
-    async compare(args: z.infer<typeof toolSchemas.compare>) {
-      const verdict = decide(perimeter, 'compare', args as Record<string, unknown>);
-      if (verdict.kind === 'invisible') return text('Not found');
-      if (verdict.kind === 'deny') return text(`Error: ${verdict.reason}`);
-
-      const result = await rawHandlers.compare({
-        ...args,
-        owner: perimeter.owner,
-        repo: perimeter.repoName,
-      });
-
-      const parsed = JSON.parse(result.content[0].text);
-      const filtered = filterCommitFiles(perimeter, parsed.files);
-
-      return json({
-        ...parsed,
-        files: filtered.files,
-        omitted_count: filtered.omitted_count,
-      });
+      return rawHandlers.list_commits(callArgs as z.infer<typeof toolSchemas.list_commits>);
     },
   };
 }

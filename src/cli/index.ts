@@ -53,8 +53,10 @@ EXAMPLES
 ENDPOINTS (when running)
   GET  /mcp              Server status + perimeters list
   POST /mcp              MCP protocol (unfiltered, all tools)
-  GET  /mcp/<id>         Perimeter status
-  POST /mcp/<id>         MCP protocol (scoped to perimeter)
+  GET  /mcp/<id>         Perimeter status (bound to default branch)
+  POST /mcp/<id>         MCP protocol (scoped, default branch)
+  GET  /mcp/<id>/<branch>  Perimeter status (bound branch, allowlisted)
+  POST /mcp/<id>/<branch>  MCP protocol (scoped, forced branch)
   GET  /api/perimeters   List perimeters
   POST /api/perimeters   Create a perimeter
   GET  /api/repos/:owner/:repo/branches   List repository branches

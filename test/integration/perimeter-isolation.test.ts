@@ -113,20 +113,22 @@ afterAll(async () => {
 });
 
 describe('Perimeter isolation — tools/list', () => {
-  it('infra-auditor sees only 3 tools', async () => {
+  it('infra-auditor sees only path tools (branch tools stripped)', async () => {
     const result = await mcpCall(`http://127.0.0.1:${serverHandle.port}`, 'infra-auditor', 'tools/list') as any;
     const toolNames = result.result.tools.map((t: any) => t.name);
-    expect(toolNames).toEqual(['get_tree', 'get_file', 'list_branches']);
+    expect(toolNames).toEqual(['get_tree', 'get_file']);
     expect(toolNames).not.toContain('push_files');
+    expect(toolNames).not.toContain('list_branches');
     expect(toolNames).not.toContain('compare');
   });
 
-  it('landing-writer sees all 7 tools', async () => {
+  it('landing-writer sees content tools only (5)', async () => {
     const result = await mcpCall(`http://127.0.0.1:${serverHandle.port}`, 'landing-writer', 'tools/list') as any;
     const toolNames = result.result.tools.map((t: any) => t.name);
-    expect(toolNames).toHaveLength(7);
+    expect(toolNames).toHaveLength(5);
     expect(toolNames).toContain('push_files');
-    expect(toolNames).toContain('compare');
+    expect(toolNames).not.toContain('compare');
+    expect(toolNames).not.toContain('list_branches');
   });
 
   it('root /mcp sees all 7 tools', async () => {

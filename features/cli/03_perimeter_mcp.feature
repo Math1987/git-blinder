@@ -32,17 +32,17 @@ Feature: Perimeter MCP endpoints
   Scenario: tools/list on a perimeter with a tool subset is filtered
     Given perimeter "infra" already exists on repo "acme/platform" granting tools [get_tree, get_file, list_branches]
     When an MCP client calls tools/list on /mcp/infra
-    Then the tool list is exactly [get_tree, get_file, list_branches]
+    Then the tool list is exactly [get_tree, get_file]
 
-  Scenario: tools/list on a perimeter without a tool subset shows all tools
+  Scenario: tools/list on a perimeter without a tool subset shows content tools
     Given perimeter "landing" already exists on repo "acme/platform" with read "apps/landing/**"
     When an MCP client calls tools/list on /mcp/landing
     Then the tool list contains the tools available through the token
-    And no perimeter tool filtering is applied
+    And branch discovery tools are hidden from the perimeter
 
   Scenario: Two perimeters do not share their tool subsets
-    Given perimeter "infra" already exists on repo "acme/platform" granting tools [get_tree, get_file, list_branches, list_commits]
-    And perimeter "landing" already exists on repo "acme/platform" granting tools [get_tree, get_file, list_branches]
+    Given perimeter "infra" already exists on repo "acme/platform" granting tools [get_tree, get_file, list_commits]
+    And perimeter "landing" already exists on repo "acme/platform" granting tools [get_tree, get_file]
     When an MCP client calls tools/list on /mcp/landing
     Then the tool list does not contain "list_commits"
     When an MCP client calls tools/list on /mcp/infra

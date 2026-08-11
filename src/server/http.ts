@@ -4,7 +4,7 @@ import { toNodeHandler } from '@modelcontextprotocol/node';
 import type { Upstream } from '../upstream/types.js';
 import { createOctokitUpstream, type GitHubIdentity } from '../upstream/octokit.js';
 import { toolSchemas, createToolHandlers } from '../core/tool-handlers.js';
-import { TOOLS } from '../core/tools-table.js';
+import { TOOLS, isPerimeterAgentTool } from '../core/tools-table.js';
 import { perimeterSchema, type ResolvedPerimeter } from '../config/schema.js';
 import { isToolVisible } from '../core/decide.js';
 import { createScopedHandlers } from './handlers.js';
@@ -44,15 +44,43 @@ function buildRootMcpServer(upstream: Upstream): McpServer {
   return server;
 }
 
-function buildPerimeterMcpServer(upstream: Upstream, perimeter: ResolvedPerimeter): McpServer {
-  const server = new McpServer({ name: `git-blinder-mcp/${perimeter.id}`, version: '0.0.1' });
-  const scopedHandlers = createScopedHandlers(upstream.octokit, perimeter);
+function perimeterToolSchema(name: string) {
+  const schema = toolSchemas[name as keyof typeof toolSchemas];
+  // Hide connection-bound fields from perimeter agents.
+  if (name === 'get_tree' || name === 'get_files') {
+    return schema.omit({ owner: true, repo: true, ref: true });
+  }
+  if (name === 'get_file') {
+    return schema.omit({ owner: true, repo: true, ref: true });
+  }
+  if (name === 'push_files') {
+    return schema.omit({ owner: true, repo: true, branch: true });
+  }
+  if (name === 'list_commits') {
+    return schema.omit({ owner: true, repo: true, sha: true });
+  }
+  return schema;
+}
 
-  const visibleTools = TOOLS.filter((t) => isToolVisible(perimeter, t.name));
+function buildPerimeterMcpServer(
+  upstream: Upstream,
+  perimeter: ResolvedPerimeter,
+  boundBranch: string,
+): McpServer {
+  const server = new McpServer({
+    name: `git-blinder-mcp/${perimeter.id}`,
+    version: '0.0.1',
+  });
+  const scopedHandlers = createScopedHandlers(upstream.octokit, perimeter, boundBranch);
+
+  const visibleTools = TOOLS.filter(
+    (t) => isToolVisible(perimeter, t.name) && isPerimeterAgentTool(t.name),
+  );
 
   for (const tool of visibleTools) {
-    const schema = toolSchemas[tool.name as keyof typeof toolSchemas];
+    const schema = perimeterToolSchema(tool.name);
     const handler = scopedHandlers[tool.name as keyof typeof scopedHandlers];
+    if (!handler) continue;
     server.registerTool(tool.name, {
       description: tool.description,
       inputSchema: schema,
@@ -60,6 +88,10 @@ function buildPerimeterMcpServer(upstream: Upstream, perimeter: ResolvedPerimete
   }
 
   return server;
+}
+
+function handlerKey(perimeterId: string, branch: string): string {
+  return `${perimeterId}\n${branch}`;
 }
 
 async function parseBody(req: IncomingMessage): Promise<unknown> {
@@ -103,18 +135,37 @@ export async function createAppServer(
   const rootHandler = toNodeHandler(createMcpHandler(() => rootMcpServer));
 
   const perimeterHandlers = new Map<string, ReturnType<typeof toNodeHandler>>();
-  for (const perimeter of registry.list()) {
-    const mcpServer = buildPerimeterMcpServer(upstream, perimeter);
-    perimeterHandlers.set(perimeter.id, toNodeHandler(createMcpHandler(() => mcpServer)));
+
+  function resolvePerimeterHandler(perimeterId: string, branch: string) {
+    const perimeter = registry.get(perimeterId);
+    if (!perimeter.branches.includes(branch)) {
+      return null;
+    }
+    const key = handlerKey(perimeterId, branch);
+    let handler = perimeterHandlers.get(key);
+    if (!handler) {
+      const mcpServer = buildPerimeterMcpServer(upstream, perimeter, branch);
+      handler = toNodeHandler(createMcpHandler(() => mcpServer));
+      perimeterHandlers.set(key, handler);
+    }
+    return handler;
   }
 
   function registerPerimeterHandler(perimeter: ResolvedPerimeter): void {
-    const mcpServer = buildPerimeterMcpServer(upstream, perimeter);
-    perimeterHandlers.set(perimeter.id, toNodeHandler(createMcpHandler(() => mcpServer)));
+    unregisterPerimeterHandler(perimeter.id);
+    resolvePerimeterHandler(perimeter.id, perimeter.defaultBranch);
   }
 
   function unregisterPerimeterHandler(id: string): void {
-    perimeterHandlers.delete(id);
+    for (const key of [...perimeterHandlers.keys()]) {
+      if (key === id || key.startsWith(`${id}\n`)) {
+        perimeterHandlers.delete(key);
+      }
+    }
+  }
+
+  for (const perimeter of registry.list()) {
+    registerPerimeterHandler(perimeter);
   }
 
   async function handleApi(req: IncomingMessage, res: ServerResponse, url: string): Promise<boolean> {
@@ -238,8 +289,9 @@ export async function createAppServer(
       const id = branchItemMatch[1];
       const branch = decodeURIComponent(branchItemMatch[2]);
       try {
-        const updated = registry.removeBranch(id, branch);
-        jsonResponse(res, 200, perimeterPayload(updated));
+          const updated = registry.removeBranch(id, branch);
+          perimeterHandlers.delete(handlerKey(id, branch));
+          jsonResponse(res, 200, perimeterPayload(updated));
       } catch (err: any) {
         if (err instanceof PerimeterNotFoundError || err instanceof BranchNotAllowedError) {
           jsonResponse(res, 404, { error: err.message });
@@ -342,10 +394,11 @@ export async function createAppServer(
 
   const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const url = req.url ?? '/';
+    const pathname = (url.split('?')[0] ?? '/').replace(/\/+$/, '') || '/';
 
     if (await handleApi(req, res, url)) return;
 
-    if (url === '/mcp' || url === '/mcp/') {
+    if (pathname === '/mcp') {
       if (req.method === 'GET' && !req.headers.accept?.includes('text/event-stream')) {
         jsonResponse(res, 200, {
           name: 'git-blinder-mcp',
@@ -365,22 +418,44 @@ export async function createAppServer(
       return;
     }
 
-    const perimeterMatch = url.match(/^\/mcp\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])\/?$/);
+    const perimeterMatch = pathname.match(
+      /^\/mcp\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])(?:\/(.+))?$/,
+    );
     if (perimeterMatch) {
       const perimeterId = perimeterMatch[1];
-      const handler = perimeterHandlers.get(perimeterId);
+      const branchPart = perimeterMatch[2];
 
-      if (!handler || !registry.has(perimeterId)) {
+      if (!registry.has(perimeterId)) {
         jsonResponse(res, 404, { error: `Perimeter "${perimeterId}" not found` });
         return;
       }
 
+      const perimeter = registry.get(perimeterId);
+      const boundBranch = branchPart
+        ? decodeURIComponent(branchPart)
+        : perimeter.defaultBranch;
+
+      if (!perimeter.branches.includes(boundBranch)) {
+        jsonResponse(res, 404, {
+          error: `Branch "${boundBranch}" is not allowed on perimeter "${perimeterId}"`,
+        });
+        return;
+      }
+
+      const handler = resolvePerimeterHandler(perimeterId, boundBranch);
+      if (!handler) {
+        jsonResponse(res, 404, {
+          error: `Branch "${boundBranch}" is not allowed on perimeter "${perimeterId}"`,
+        });
+        return;
+      }
+
       if (req.method === 'GET' && !req.headers.accept?.includes('text/event-stream')) {
-        const p = registry.get(perimeterId);
         jsonResponse(res, 200, {
           name: `git-blinder-mcp/${perimeterId}`,
           status: 'running',
-          perimeter: { id: p.id, repo: p.repo, read: p.read, write: p.write },
+          branch: boundBranch,
+          perimeter: { id: perimeter.id, repo: perimeter.repo, read: perimeter.read, write: perimeter.write },
         });
         return;
       }

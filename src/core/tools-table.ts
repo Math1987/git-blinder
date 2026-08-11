@@ -37,3 +37,10 @@ export const TOOLS: readonly ToolDef[] = [
     description: 'Compare two branches and list changed files.',
   },
 ] as const;
+
+/** Tools that talk about refs/branches — hidden from perimeter MCP agents. */
+export const PERIMETER_EXCLUDED_TOOLS = new Set(['list_branches', 'compare']);
+
+export function isPerimeterAgentTool(name: string): boolean {
+  return TOOLS.some((t) => t.name === name) && !PERIMETER_EXCLUDED_TOOLS.has(name);
+}
