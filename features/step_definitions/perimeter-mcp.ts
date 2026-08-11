@@ -134,7 +134,7 @@ Then('the tool list contains {string}', function (name: string) {
 Then('no perimeter tool filtering is applied', function () {
   const tools = world.lastResponse?.body?.result?.tools;
   assert.ok(Array.isArray(tools), 'Expected tools array');
-  assert.strictEqual(tools.length, 7, `Expected 7 tools (no tool subset), got ${tools.length}`);
+  assert.strictEqual(tools.length, 8, `Expected 8 tools (no tool subset), got ${tools.length}`);
 });
 
 Then('branch discovery tools are hidden from the perimeter', function () {
@@ -143,7 +143,7 @@ Then('branch discovery tools are hidden from the perimeter', function () {
   const names = tools.map((t: any) => t.name);
   assert.ok(!names.includes('list_branches'), `Expected list_branches hidden, got ${JSON.stringify(names)}`);
   assert.ok(!names.includes('compare'), `Expected compare hidden, got ${JSON.stringify(names)}`);
-  assert.strictEqual(tools.length, 5, `Expected 5 perimeter agent tools, got ${tools.length}`);
+  assert.strictEqual(tools.length, 6, `Expected 6 perimeter agent tools, got ${tools.length}`);
 });
 
 When('the operator deletes perimeter {string}', async function (id: string) {

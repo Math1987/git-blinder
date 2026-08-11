@@ -54,6 +54,12 @@ export const toolSchemas = {
     page: z.number().optional().default(1).describe('Page number'),
   }),
 
+  get_commit: z.object({
+    owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
+    repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
+    sha: z.string().describe('Commit SHA to inspect'),
+  }),
+
   compare: z.object({
     owner: z.string().optional().describe('Repository owner (user or org). Bound by perimeter when connected to /mcp/<id>.'),
     repo: z.string().optional().describe('Repository name. Bound by perimeter when connected to /mcp/<id>.'),
@@ -324,6 +330,35 @@ export function createToolHandlers(octokit: Octokit) {
       }));
 
       return json({ total: commits.length, commits });
+    },
+
+    async get_commit(args: z.infer<typeof toolSchemas.get_commit>) {
+      try {
+        const res = await octokit.rest.repos.getCommit({
+          owner: args.owner,
+          repo: args.repo,
+          ref: args.sha,
+        });
+
+        const files = (res.data.files ?? []).map((f) => ({
+          filename: f.filename!,
+          status: f.status,
+          additions: f.additions,
+          deletions: f.deletions,
+          changes: f.changes,
+        }));
+
+        return json({
+          sha: res.data.sha,
+          message: res.data.commit.message,
+          author: res.data.commit.author?.name ?? res.data.author?.login ?? 'unknown',
+          date: res.data.commit.author?.date,
+          files,
+        });
+      } catch (err: any) {
+        if (err.status === 404) return text(`Not found: ${args.sha}`);
+        throw err;
+      }
     },
 
     async compare(args: z.infer<typeof toolSchemas.compare>) {

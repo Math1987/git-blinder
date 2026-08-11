@@ -122,18 +122,19 @@ describe('Perimeter isolation — tools/list', () => {
     expect(toolNames).not.toContain('compare');
   });
 
-  it('landing-writer sees content tools only (5)', async () => {
+  it('landing-writer sees content tools only (6)', async () => {
     const result = await mcpCall(`http://127.0.0.1:${serverHandle.port}`, 'landing-writer', 'tools/list') as any;
     const toolNames = result.result.tools.map((t: any) => t.name);
-    expect(toolNames).toHaveLength(5);
+    expect(toolNames).toHaveLength(6);
     expect(toolNames).toContain('push_files');
+    expect(toolNames).toContain('get_commit');
     expect(toolNames).not.toContain('compare');
     expect(toolNames).not.toContain('list_branches');
   });
 
-  it('root /mcp sees all 7 tools', async () => {
+  it('root /mcp sees all 8 tools', async () => {
     const result = await mcpCall(`http://127.0.0.1:${serverHandle.port}`, '', 'tools/list') as any;
-    expect(result.result.tools).toHaveLength(7);
+    expect(result.result.tools).toHaveLength(8);
   });
 });
 

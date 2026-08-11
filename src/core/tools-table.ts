@@ -32,6 +32,11 @@ export const TOOLS: readonly ToolDef[] = [
     description: 'List commits on a branch.',
   },
   {
+    name: 'get_commit',
+    verb: 'read',
+    description: 'Get details and changed files for a single commit.',
+  },
+  {
     name: 'compare',
     verb: 'read',
     description: 'Compare two branches and list changed files.',

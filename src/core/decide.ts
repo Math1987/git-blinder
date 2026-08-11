@@ -47,6 +47,7 @@ function extractPaths(tool: string, args: Record<string, unknown>): string[] | n
     case 'get_tree':
     case 'list_branches':
     case 'list_commits':
+    case 'get_commit':
     case 'compare':
       return null;
     default:

@@ -31,6 +31,10 @@ Feature: Create and manage perimeters
     When the operator creates perimeter "infra" on repo "acme/platform" with read "infra/**"
     Then the creation fails with "already exists"
 
+  Scenario: Creating a perimeter with an invalid id fails
+    When the operator creates perimeter "Infra_Auditor" on repo "acme/platform" with read "infra/**"
+    Then the creation fails with "Invalid perimeter id"
+
   # ── Inspection ─────────────────────────────────────────────────────
 
   Scenario: List perimeters shows all defined perimeters

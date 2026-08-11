@@ -8,7 +8,9 @@ function usage(): never {
   git-blinder perimeter delete <id> [--url <url>]
   git-blinder perimeter branch list <id> [--url <url>]
   git-blinder perimeter branch add <id> <branch> [--url <url>]
-  git-blinder perimeter branch remove <id> <branch> [--url <url>]`);
+  git-blinder perimeter branch remove <id> <branch> [--url <url>]
+  git-blinder perimeter commits list <id> [--branch <name>] [--url <url>]
+  git-blinder perimeter commits show <id> <sha> [--branch <name>] [--url <url>]`);
   process.exit(1);
 }
 
@@ -222,6 +224,57 @@ export async function runPerimeterCommand(argv: string[]): Promise<void> {
     }
 
     console.error(`Unknown branch action: ${action}`);
+    usage();
+  }
+
+  if (sub === 'commits') {
+    const action = positional[0];
+    const id = positional[1];
+    const sha = positional[2];
+
+    if (!action || !id) usage();
+
+    const branchQs = flags.branch ? `?branch=${encodeURIComponent(flags.branch)}` : '';
+
+    if (action === 'list') {
+      const { status, body } = await api(url, `/api/perimeters/${id}/commits${branchQs}`);
+      if (status >= 400) {
+        console.error(`Error: ${body.error ?? 'failed to list commits'}`);
+        process.exit(1);
+      }
+
+      console.log(`Perimeter: ${body.id}`);
+      console.log(`Branch: ${body.branch}`);
+      if (body.path_filter?.length) {
+        console.log(`Path filter: ${body.path_filter.join(', ')}`);
+      }
+      console.log('Commits:\n');
+      for (const c of body.commits ?? []) {
+        console.log(`  ${c.sha}  ${c.message.split('\n')[0]}`);
+      }
+      return;
+    }
+
+    if (action === 'show') {
+      if (!sha) usage();
+      const { status, body } = await api(url, `/api/perimeters/${id}/commits/${encodeURIComponent(sha)}${branchQs}`);
+      if (status >= 400) {
+        console.error(`Error: ${body.error ?? 'failed to show commit'}`);
+        process.exit(1);
+      }
+
+      console.log(`Commit: ${body.sha}`);
+      console.log(`Message: ${body.message}`);
+      console.log(`Author:  ${body.author}`);
+      console.log(`Omitted: ${body.omitted_count}`);
+      console.log('Files:\n');
+      for (const f of body.files ?? []) {
+        console.log(`  ${f.filename}`);
+      }
+      return;
+    }
+
+    console.error(`Unknown commits action: ${action}`);
     usage();
   }
 

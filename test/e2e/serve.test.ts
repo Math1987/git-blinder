@@ -51,7 +51,8 @@ describe('git-blinder tools', () => {
     expect(stdout).toContain('push_files');
     expect(stdout).toContain('list_branches');
     expect(stdout).toContain('list_commits');
+    expect(stdout).toContain('get_commit');
     expect(stdout).toContain('compare');
-    expect(stdout).toContain('7 tools total');
+    expect(stdout).toContain('8 tools total');
   });
 });

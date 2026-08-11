@@ -2,9 +2,10 @@ import type { Octokit } from '@octokit/rest';
 import { z } from 'zod/v4';
 import type { ResolvedPerimeter } from '../config/schema.js';
 import { decide } from '../core/decide.js';
-import { filterTree, filterCommitFiles } from '../core/filter.js';
+import { filterTree } from '../core/filter.js';
 import { normalizePath } from '../core/normalize.js';
 import { toolSchemas, createToolHandlers } from '../core/tool-handlers.js';
+import { CommitNotFoundError, getPerimeterCommit, listPerimeterCommits } from './commit-history.js';
 
 type ToolResult = { content: { type: 'text'; text: string }[] };
 
@@ -19,8 +20,8 @@ function json(value: unknown): ToolResult {
 /**
  * Create tool handlers scoped to a perimeter and a connection-bound branch.
  * - decide() gates every call
- * - owner/repo/ref/branch/sha are forced from the binding
- * - Results are filtered through the Core
+ * - owner/repo/ref/branch are forced from the binding
+ * - list_commits / get_commit reuse server commit-history helpers
  */
 export function createScopedHandlers(
   octokit: Octokit,
@@ -34,7 +35,6 @@ export function createScopedHandlers(
     repo: string;
     ref: string;
     branch: string;
-    sha: string;
   } {
     return {
       ...args,
@@ -42,7 +42,6 @@ export function createScopedHandlers(
       repo: perimeter.repoName,
       ref: boundBranch,
       branch: boundBranch,
-      sha: boundBranch,
     };
   }
 
@@ -116,7 +115,33 @@ export function createScopedHandlers(
       if (verdict.kind === 'invisible') return text('Not found');
       if (verdict.kind === 'deny') return text(`Error: ${verdict.reason}`);
 
-      return rawHandlers.list_commits(callArgs as z.infer<typeof toolSchemas.list_commits>);
+      const listed = await listPerimeterCommits(octokit, perimeter, boundBranch);
+      return json({
+        total: listed.total,
+        commits: listed.commits,
+        path_filter: listed.path_filter,
+      });
+    },
+
+    async get_commit(args: z.infer<typeof toolSchemas.get_commit>) {
+      const callArgs = {
+        owner: perimeter.owner,
+        repo: perimeter.repoName,
+        sha: args.sha,
+      };
+      const verdict = decide(perimeter, 'get_commit', callArgs as Record<string, unknown>);
+      if (verdict.kind === 'invisible') return text('Not found');
+      if (verdict.kind === 'deny') return text(`Error: ${verdict.reason}`);
+
+      try {
+        const details = await getPerimeterCommit(octokit, perimeter, args.sha, boundBranch);
+        return json(details);
+      } catch (err) {
+        if (err instanceof CommitNotFoundError) {
+          return text(`Not found: ${args.sha}`);
+        }
+        throw err;
+      }
     },
   };
 }

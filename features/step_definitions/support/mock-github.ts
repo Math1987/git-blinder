@@ -6,6 +6,8 @@ import {
   FIXTURE_OWNER,
   FIXTURE_REPO,
   FIXTURE_REPOS,
+  getFixtureCommit,
+  listFixtureCommits,
   resolveFile,
 } from './fixture.js';
 
@@ -117,9 +119,49 @@ function handleFixture(pathname: string, searchParams: URLSearchParams, res: Ser
     return true;
   }
 
+  if (pathname === `${repoBase}/commits`) {
+    const ref = searchParams.get('sha') ?? FIXTURE_DEFAULT_BRANCH;
+    const pathFilter = searchParams.get('path');
+    const commits = listFixtureCommits(ref, pathFilter);
+    send(res, 200, commits.map((c) => ({
+      sha: c.sha,
+      commit: {
+        message: c.message,
+        author: { name: c.author, date: c.date },
+      },
+      author: { login: c.author },
+    })));
+    return true;
+  }
+
+  const commitMatch = pathname.match(new RegExp(`^${repoBase}/commits/([^/]+)$`));
+  if (commitMatch) {
+    const sha = decodeURIComponent(commitMatch[1]);
+    const commit = getFixtureCommit(sha);
+    if (!commit) {
+      send(res, 404, { message: 'Not Found' });
+      return true;
+    }
+    send(res, 200, {
+      sha: commit.sha,
+      commit: {
+        message: commit.message,
+        author: { name: commit.author, date: commit.date },
+      },
+      author: { login: commit.author },
+      files: commit.files.map((filename) => ({
+        filename,
+        status: 'modified',
+        additions: 1,
+        deletions: 0,
+        changes: 1,
+      })),
+    });
+    return true;
+  }
+
   return false;
 }
-
 export async function startMockGitHub(): Promise<void> {
   if (mockServer) return;
 

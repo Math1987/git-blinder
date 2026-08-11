@@ -22,6 +22,7 @@ COMMANDS
   perimeter show        Show one perimeter's configuration
   perimeter delete      Delete a perimeter and unbind /mcp/<id>
   perimeter branch      List/add/remove allowed branches on a perimeter
+  perimeter commits     List/show filtered commits on a perimeter
   branches list         List branches of a GitHub repository
   repos list            List repositories visible to the token
 
@@ -59,6 +60,8 @@ ENDPOINTS (when running)
   POST /mcp/<id>/<branch>  MCP protocol (scoped, forced branch)
   GET  /api/perimeters   List perimeters
   POST /api/perimeters   Create a perimeter
+  GET  /api/perimeters/:id/commits         Filtered commit list
+  GET  /api/perimeters/:id/commits/:sha    Filtered commit details
   GET  /api/repos/:owner/:repo/branches   List repository branches
   GET  /api/repos                         List repositories for the token
 

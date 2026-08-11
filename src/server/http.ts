@@ -9,6 +9,12 @@ import { perimeterSchema, type ResolvedPerimeter } from '../config/schema.js';
 import { isToolVisible } from '../core/decide.js';
 import { createScopedHandlers } from './handlers.js';
 import {
+  BranchNotAllowedForHistoryError,
+  CommitNotFoundError,
+  getPerimeterCommit,
+  listPerimeterCommits,
+} from './commit-history.js';
+import {
   InvalidPerimeterIdError,
   PerimeterAlreadyExistsError,
   PerimeterNotFoundError,
@@ -57,7 +63,10 @@ function perimeterToolSchema(name: string) {
     return schema.omit({ owner: true, repo: true, branch: true });
   }
   if (name === 'list_commits') {
-    return schema.omit({ owner: true, repo: true, sha: true });
+    return schema.omit({ owner: true, repo: true, sha: true, path: true });
+  }
+  if (name === 'get_commit') {
+    return schema.omit({ owner: true, repo: true });
   }
   return schema;
 }
@@ -299,6 +308,57 @@ export async function createAppServer(
           jsonResponse(res, 400, { error: err.message });
         } else {
           jsonResponse(res, 500, { error: 'Internal server error' });
+        }
+      }
+      return true;
+    }
+
+    const commitItemMatch = pathname.match(
+      /^\/api\/perimeters\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])\/commits\/([^/]+)\/?$/,
+    );
+    if (commitItemMatch && req.method === 'GET') {
+      const id = commitItemMatch[1];
+      const sha = decodeURIComponent(commitItemMatch[2]);
+      const branch = new URL(url, 'http://127.0.0.1').searchParams.get('branch') ?? undefined;
+      try {
+        const p = registry.get(id);
+        const details = await getPerimeterCommit(upstream.octokit, p, sha, branch ?? undefined);
+        jsonResponse(res, 200, { id: p.id, ...details });
+      } catch (err: any) {
+        if (
+          err instanceof PerimeterNotFoundError
+          || err instanceof CommitNotFoundError
+          || err instanceof BranchNotAllowedForHistoryError
+        ) {
+          jsonResponse(res, 404, { error: err.message });
+        } else {
+          jsonResponse(res, 500, { error: err.message ?? 'Internal server error' });
+        }
+      }
+      return true;
+    }
+
+    const commitCollectionMatch = pathname.match(
+      /^\/api\/perimeters\/([a-z0-9][a-z0-9-]*[a-z0-9]|[a-z0-9])\/commits\/?$/,
+    );
+    if (commitCollectionMatch && req.method === 'GET') {
+      const id = commitCollectionMatch[1];
+      const branch = new URL(url, 'http://127.0.0.1').searchParams.get('branch') ?? undefined;
+      try {
+        const p = registry.get(id);
+        const listed = await listPerimeterCommits(upstream.octokit, p, branch ?? undefined);
+        jsonResponse(res, 200, {
+          id: p.id,
+          branch: listed.branch,
+          path_filter: listed.path_filter,
+          total: listed.total,
+          commits: listed.commits,
+        });
+      } catch (err: any) {
+        if (err instanceof PerimeterNotFoundError || err instanceof BranchNotAllowedForHistoryError) {
+          jsonResponse(res, 404, { error: err.message });
+        } else {
+          jsonResponse(res, 500, { error: err.message ?? 'Internal server error' });
         }
       }
       return true;

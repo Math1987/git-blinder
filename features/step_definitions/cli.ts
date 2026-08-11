@@ -149,5 +149,5 @@ Then('the tool list contains the tools available through the token', function ()
 Then('no perimeter filtering is applied', function () {
   const tools = world.lastResponse?.body?.result?.tools;
   assert.ok(Array.isArray(tools), 'Expected tools array');
-  assert.strictEqual(tools.length, 7, `Expected 7 tools (no filtering), got ${tools.length}`);
+  assert.strictEqual(tools.length, 8, `Expected 8 tools (no filtering), got ${tools.length}`);
 });

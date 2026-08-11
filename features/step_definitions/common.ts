@@ -94,6 +94,10 @@ Then('the result is not found', function () {
   return 'pending';
 });
 
+Then('the error has the same shape as for a truly nonexistent branch', function () {
+  return 'pending';
+});
+
 Then('the upstream GitHub was not called', function () {
   return 'pending';
 });
