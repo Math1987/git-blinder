@@ -247,17 +247,15 @@ implementation includes:
 
 - local GitHub token validation and a streamable HTTP MCP server;
 - YAML-defined and runtime-managed perimeters;
-- one scoped `/mcp/<id>` endpoint per perimeter;
-- repository binding and per-perimeter tool filtering;
-- strict path normalization and independent `read` / `write` enforcement;
-- filtered trees, bulk file reads, comparisons, and atomic multi-file writes;
-- default-branch anchoring and path-intersecting branch visibility;
-- seven GitHub tools: `get_tree`, `get_file`, `get_files`, `push_files`,
-  `list_branches`, `list_commits`, and `compare`.
+- scoped `/mcp/<id>` and `/mcp/<id>/<branch>` bindings (allowlisted branches);
+- repository binding, optional tool subsets, and path-scoped `read` / `write`;
+- strict path normalization and all-or-nothing writes via `push_files`;
+- operator CLI for repos/branches discovery and perimeter branch allowlists;
+- filtered commit history (`list_commits` via `path=`, `get_commit` + `omitted_count`);
+- agent perimeter surface without `list_branches` / `compare`.
 
-Commit-history filtering, the complete concurrency contract, packaging, and
-security hardening are still in progress. See [`SPEC.md`](SPEC.md) for the
-target model and [`features/`](features/) for executable behavior contracts.
+See [`SPEC.md`](SPEC.md) for the model, [`CLI-SPEC.md`](CLI-SPEC.md) for the
+CLI, and [`features/cli/`](features/cli/) for executable contracts.
 
 ## Security boundary
 
